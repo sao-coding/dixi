@@ -109,6 +109,7 @@ func TestMatePage(t *testing.T) {
 	r.Click("關閉")
 	room := ps[slices.IndexFunc(ps, func(p tone.Person) bool { return p.Room })]
 	open(room.ID)
+	r.Wait("翻完紀錄", func() bool { return r.Win.HasText("這段時間每個人說了幾則文字") })
 	r.See("你和貓王話一樣多，都是 200 則", "這段時間每個人說了幾則文字", "你最常在 #大廳 講話")
 	if all := strings.Join(r.Win.Texts(), " "); strings.Contains(all, "誰先開口") || strings.Contains(all, "多久回訊息") {
 		t.Error("伺服器不該有兩個人之間才有的項目")

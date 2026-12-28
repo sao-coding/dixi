@@ -10,6 +10,7 @@ import (
 
 	"dixi/internal/chat"
 	"dixi/internal/tone"
+	"dixi/internal/tonetest"
 )
 
 // crowd 是虛構的聊天紀錄，一個人一個對話。
@@ -154,7 +155,7 @@ func TestTwinSpeed(t *testing.T) {
 	talkers(&c, 360, 1000) // 720 個對話、144 萬則
 	at := time.Now()
 	n := len(tone.Twins(&c.lib, nil))
-	if d := time.Since(at); d > 4*time.Second {
+	if d := time.Since(at); d > tonetest.Within(4*time.Second) {
 		t.Errorf("花了 %v", d)
 	} else {
 		t.Logf("%d 組，%v", n, d)

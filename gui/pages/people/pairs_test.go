@@ -93,7 +93,7 @@ func TestMergeMate(t *testing.T) {
 	for i := 0; i < 3 || r.App.Calc.Peek(); i++ {
 		at := time.Now()
 		r.App.Setting(func(s *core.Settings) { s.Recall = !s.Recall })
-		if d := time.Since(at); d > 150*time.Millisecond {
+		if d := time.Since(at); d > tonetest.Within(150*time.Millisecond) {
 			t.Errorf("分析時按設定等了 %v", d)
 		}
 		r.Win.Frame()

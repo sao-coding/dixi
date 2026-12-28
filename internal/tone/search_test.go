@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"dixi/internal/chat"
+	"dixi/internal/tonetest"
 )
 
 func at(s string) int64 {
@@ -245,7 +246,7 @@ func TestHuntSpeed(t *testing.T) {
 		f, _ := Hunt(lib, context.Background(), Query{Text: q})
 		d := time.Since(t0)
 		t.Logf("%q %d 則，%v", q, len(f.Hits), d)
-		if d > 200*time.Millisecond {
+		if d > tonetest.Within(200*time.Millisecond) {
 			t.Errorf("太慢：%v", d)
 		}
 	}
