@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"dixi/internal/chat"
@@ -40,8 +41,8 @@ func TestMonthCache(t *testing.T) {
 		t.Fatalf("預設月份應為 2026-01：r=%+v yms=%v", a, yms)
 	}
 	a2, _ := get(nil, 202601, tone.ReviewScope{})
-	if a2 != a {
-		t.Error("同月份同範圍應直接命中快取")
+	if !reflect.DeepEqual(a2, a) {
+		t.Error("存起來再拿出來不一樣")
 	}
 
 	// 切換到單一平台

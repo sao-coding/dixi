@@ -103,7 +103,7 @@ func TestTwoAccounts(t *testing.T) {
 	if u := r.Win.Untracked(); len(u) > 0 {
 		t.Errorf("有不會更新的讀取：%v", u)
 	}
-	r.App.Core.Close()
+	r.App.Core.Quit()
 	r2 := guitest.Start(t, dir)
 	r2.Click("對象")
 	r2.Wait("重開後", func() bool { x := r2.App.Twins.Peek(); return x != nil && len(x.Pairs) == 2 })

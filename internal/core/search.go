@@ -8,7 +8,7 @@ import (
 	"dixi/internal/tone"
 )
 
-// 找訊息只讀記憶體裡的紀錄。拿到紀錄就放開鎖，找的時候不會擋到別的事。
+// 找訊息只讀記憶體裡的紀錄，對話清單會存起來。拿到紀錄就放開鎖，找的時候不會擋到別的事。
 
 // ErrLocked 是這個對象標成私密，要使用者自己說要看才打開。
 var ErrLocked = errors.New("這段對話標成私密，沒有打開。")
@@ -37,11 +37,8 @@ type Shelf struct {
 }
 
 func (c *Core) Shelf(target string) (Shelf, error) {
-	lib, err := c.from(target)
-	if err != nil {
-		return Shelf{}, err
-	}
-	return Shelf{tone.Threads(lib), tone.Years(lib)}, nil
+	x, _, err := made(context.Background(), c, target, "shelf", func(lib *chat.Library) Shelf { return Shelf{tone.Threads(lib), tone.Years(lib)} })
+	return x, err
 }
 
 // Record 打開一整段對話，id 和 t 見 tone.OpenThread。q 有字的話，marks 是裡面符合的是第幾則。

@@ -107,7 +107,7 @@ func TestImprove(t *testing.T) {
 
 	// 全部刪掉
 	r.App.Core.Release()
-	r.App.Core.Close()
+	r.App.Core.Quit()
 	r2 := guitest.Start(t, dir)
 	r2.See("AI 版的我")
 	r2.Wait("背景工作", func() bool { return len(r2.App.Folk.Peek()) > 0 && !r2.App.Calc.Peek() })
@@ -123,7 +123,7 @@ func TestImprove(t *testing.T) {
 	r2.Click("全部刪掉")
 	r2.See("做一個講話像你的 AI")
 	r2.Wait("刪完", func() bool { return r2.App.Busy.Peek() == "" })
-	r2.App.Core.Close()
+	r2.App.Core.Quit()
 	for _, p := range []string{"state*", "dots*", "settings.json*", "dixi.db*"} {
 		if fs, _ := filepath.Glob(filepath.Join(dir, p)); len(fs) != 0 {
 			t.Errorf("還留著 %v", fs)
@@ -182,7 +182,7 @@ func TestUpgrade(t *testing.T) {
 		s.Skill, s.Me = "---\nname: x\n---\n\n舊的", map[string]string{"instagram": "測試本人"}
 	})
 	want := len(r.App.State.Peek().Examples())
-	r.App.Core.Close()
+	r.App.Core.Quit()
 	var m map[string]any
 	b, _ := os.ReadFile(filepath.Join(dir, "state.json"))
 	json.Unmarshal(b, &m)

@@ -1,7 +1,9 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"log"
 	"slices"
 
 	"dixi/gui/say"
@@ -81,6 +83,7 @@ func (a *App) Analyze(paths []string, change func() error) {
 				a.Core.Carry(s)
 			})
 			a.setDots(r.Dots)
+			a.warm()
 			a.Lit.Set(Lit{})
 			a.Find.Set("")
 			a.QuizAt.Set(0)
@@ -96,6 +99,33 @@ func (a *App) Analyze(paths []string, change func() error) {
 				a.Say(msg)
 			}
 		})
+	}()
+}
+
+// Hidden 是標成私密的人。剛標、還沒存好的也算。
+func (a *App) Hidden() map[string]bool {
+	out := map[string]bool{}
+	for _, p := range a.Folk.Peek() {
+		if p.Relation == chat.Private {
+			out[p.ID] = true
+		}
+	}
+	return out
+}
+
+// warm 剛分析完，趁紀錄還在記憶體裡，在背景先算好其他頁要看的。又重新分析就換新的來。
+func (a *App) warm() {
+	if a.warming != nil {
+		a.warming()
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	a.warming = stop
+	st, hide := a.State.Peek(), a.Hidden()
+	go func() {
+		defer stop()
+		if err := a.Core.Warm(ctx, st, hide); err != nil && !errors.Is(err, context.Canceled) {
+			log.Print(err) // 打開那一頁時會再算一次
+		}
 	}()
 }
 
@@ -156,6 +186,7 @@ func (a *App) runJobs() {
 					a.Edit(func(s *Saved) { s.Take(r); s.Fresh = false; a.Core.Carry(s) })
 					a.QuizAt.Set(a.firstUnanswered())
 					a.setDots(r.Dots)
+					a.warm()
 					if k := a.Kind.Peek(); k != "" && r.Only(k) == nil {
 						a.Kind.Set("")
 					}

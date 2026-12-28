@@ -345,11 +345,11 @@ type MonthReview struct {
 	HoursYM       []int       // 與 Hours 對應的 YYYYMM
 	TopicOpens    int
 	TopicReplied  int
-	wordsOK       bool
+	WordsEnough   bool // 見 WordsOK
 }
 
 // WordsOK 表示這個月的話夠多，可以顯示用詞卡片。
-func (m *MonthReview) WordsOK() bool { return m.wordsOK }
+func (m *MonthReview) WordsOK() bool { return m.WordsEnough }
 
 // ReviewMonth 算出指定年月與範圍的月份回顧。
 func ReviewMonth(lib *chat.Library, y, mo int, skip map[string]bool, scope ReviewScope) *MonthReview {
@@ -405,7 +405,7 @@ func ReviewMonth(lib *chat.Library, y, mo int, skip map[string]bool, scope Revie
 	out.Spree = collectSpree(cs, start.UnixMilli(), end.UnixMilli())
 	out.TopicOpens, out.TopicReplied = mineTopicsRange(cs, start.UnixMilli(), end.UnixMilli())
 	out.From, out.To, out.Short, out.Before = coverMonth(lib, cs, scope, prevStart, start, end, w.before, mine)
-	out.Words, out.WordsCompared, out.wordsOK = collectMonthWords(lib, w.before, mine, len(out.People)+len(out.Rooms))
+	out.Words, out.WordsCompared, out.WordsEnough = collectMonthWords(lib, w.before, mine, len(out.People)+len(out.Rooms))
 	out.Media.finish(out.Mine)
 	return out
 }

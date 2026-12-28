@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,6 +31,7 @@ type Core struct {
 
 	data   sync.Mutex // 資料庫，和從裡面讀出來的東西
 	db     *store.DB
+	over   bool          // 不再打開，見 Quit
 	lib    *chat.Library // 讀過就留著，人物有變才重讀。讀好之後不會再改，拿到的人可以放開鎖慢慢算
 	libGen int           // lib 是哪一次的內容
 	used   time.Time     // 上次用到 lib 的時候
@@ -41,8 +43,8 @@ type Core struct {
 		index *voice.Index
 	}
 
-	years  years  // 年度回顧，有自己的鎖，要在 data 之前拿
-	months months // 月份回顧與篩選範圍快取，有自己的鎖，要在 data 之前拿
+	review sync.Mutex // 一次只算一份回顧。要在 data 之前拿
+	warm   warming
 
 	mu    sync.Mutex // 設定和進度檔
 	set   Settings
@@ -62,13 +64,23 @@ func Open(dir string) (*Core, error) {
 	return c, err
 }
 
+// Close 放開資料庫。之後再用會自己打開。
 func (c *Core) Close() {
+	c.warm.stop() // 等它停好，不然會又把資料庫打開
 	c.data.Lock()
 	defer c.data.Unlock()
 	if c.idle != nil {
 		c.idle.Stop()
 	}
 	c.shut()
+}
+
+// Quit 是 Dixi 要結束了。還在背景排隊的工作不能又把資料庫打開，拿到的是 context.Canceled。
+func (c *Core) Quit() {
+	c.data.Lock()
+	c.over = true
+	c.data.Unlock()
+	c.Close()
 }
 
 func (c *Core) shut() {
@@ -80,6 +92,9 @@ func (c *Core) shut() {
 
 // open 要用到才打開資料庫。呼叫的人要先拿著 data。
 func (c *Core) open() (*store.DB, error) {
+	if c.over {
+		return nil, context.Canceled
+	}
 	if c.db == nil {
 		db, err := store.Open(filepath.Join(c.Dir, "dixi.db"))
 		if err != nil {

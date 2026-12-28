@@ -81,7 +81,7 @@ func openApp(dir string) {
 		a.CloseSession()
 		a.ClosePen()
 		a.Core.Release()
-		a.Core.Close()
+		a.Core.Quit()
 	})
 	mygo.NewWindow(mygo.WindowOptions{Title: "Dixi", Width: 1200, Height: 800, MinWidth: 960, MinHeight: 600, TitleBarStyle: mygo.TitleBarHidden, Content: ui.View(func() { View(a) })})
 }

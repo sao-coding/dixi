@@ -119,7 +119,7 @@ func TestRelations(t *testing.T) {
 	}
 
 	// 關掉再開，關係都在；原始檔搬走也沒差
-	r.App.Core.Close()
+	r.App.Core.Quit()
 	os.RemoveAll(filepath.Join(dir, "instagram-test"))
 	r2 := guitest.Start(t, dir)
 	r2.Wait("人物", func() bool { return len(r2.App.Folk.Peek()) == n-1 })

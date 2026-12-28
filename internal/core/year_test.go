@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"dixi/internal/chat"
@@ -37,8 +38,8 @@ func TestYearCache(t *testing.T) {
 	if a.Year != 2025 {
 		t.Errorf("2026 年只有幾則，應該先看 2025 年：%d", a.Year)
 	}
-	if get(nil, 2025) != a {
-		t.Error("沒有記著")
+	if !reflect.DeepEqual(get(nil, 2025), a) {
+		t.Error("存起來再拿出來不一樣")
 	}
 	top := a.People[0]
 	has := func(y *tone.Year) bool {

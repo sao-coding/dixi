@@ -47,11 +47,11 @@ type Year struct {
 	Rank         int         `json:"-"`
 	Talk         []Talker    `json:"-"`
 	Channels     []Channel   `json:"-"`
-	wordsOK      bool
+	WordsFair    bool        `json:"-"` // 見 WordsOK
 }
 
 // WordsOK 是兩年的話都夠多，可以比較用詞。沒有的話 Words 是空的，不代表沒有新的詞。
-func (y *Year) WordsOK() bool { return y.wordsOK }
+func (y *Year) WordsOK() bool { return y.WordsFair }
 
 // Cover 是一個平台的紀錄到哪一天。
 type Cover struct {
@@ -352,7 +352,7 @@ func (y *Year) words(lib *chat.Library, before, now []mark) {
 	}
 	mx := chat.NewMentionIndex(lib)
 	names := lib.WordFilter()
-	y.wordsOK = true
+	y.WordsFair = true
 	type tally struct {
 		n, was   int
 		who, day map[string]bool

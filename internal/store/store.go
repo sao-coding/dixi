@@ -45,6 +45,9 @@ func Open(path string) (*DB, error) {
 	if err == nil {
 		err = d.upgrade()
 	}
+	if err == nil { // 升級完才建，備份裡就不會有
+		_, err = db.Exec(madeSchema)
+	}
 	if err != nil {
 		db.Close()
 		return nil, fmt.Errorf("打不開聊天資料庫：%w", err)

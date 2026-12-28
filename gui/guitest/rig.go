@@ -56,7 +56,7 @@ func Start(t *testing.T, dir string) *Rig {
 	}
 	tt := NewTester(func() { view(a) }, w, h)
 	tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138, Bottom: 32}) // 正式版右上角的三顆視窗按鈕會佔掉這麼寬
-	t.Cleanup(func() { a.CloseSession(); tt.Close(); a.Core.Close() })
+	t.Cleanup(func() { a.CloseSession(); tt.Close(); a.Core.Quit() })
 	return &Rig{t, tt, a}
 }
 

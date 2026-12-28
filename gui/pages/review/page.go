@@ -10,7 +10,6 @@ import (
 	"dixi/gui/app"
 	"dixi/gui/look"
 	"dixi/gui/say"
-	"dixi/internal/chat"
 	"dixi/internal/tone"
 	"dixi/locales"
 
@@ -28,12 +27,7 @@ func loadYear(a *app.App) {
 	}
 	b.Run++
 	run, mode, sc, y, ym, st := b.Run, b.Mode.Peek(), b.Scope.Peek(), b.Want.Peek(), b.WantYM.Peek(), a.State.Peek()
-	hide := map[string]bool{} // 剛標成私密、還沒存好的，也要馬上拿掉
-	for _, p := range a.Folk.Peek() {
-		if p.Relation == chat.Private {
-			hide[p.ID] = true
-		}
-	}
+	hide := a.Hidden() // 剛標成私密、還沒存好的，也要馬上拿掉
 	ctx, cancel := context.WithCancel(context.Background())
 	b.Stop = cancel
 	a.C.After(200*look.Ms, func() {

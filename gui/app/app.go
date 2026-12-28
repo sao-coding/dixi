@@ -105,6 +105,7 @@ type App struct {
 	Annual       *yearBook // 年度回顧
 	Server       *Server   // Discord 伺服器那一頁
 	cancel       context.CancelFunc
+	warming      context.CancelFunc // 停掉 warm
 
 	Chat     *ui.Signal[[]*Bubble]
 	Draft    *ui.Signal[string]
@@ -292,7 +293,7 @@ func (a *App) loadShelf() {
 			}
 			a.shelfLoading = false
 			if err != nil {
-				if !errors.Is(err, chat.ErrNoChats) {
+				if !errors.Is(err, chat.ErrNoChats) && !errors.Is(err, context.Canceled) {
 					log.Print(err)
 				}
 				return
