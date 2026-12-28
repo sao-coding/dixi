@@ -1,0 +1,12 @@
+/build/
+/experiment/data/
+/experiment/bundle/
+*.exe
+/resources/*-amd64/
+/locales.ts
+
+# 開發用，不進 repo
+/PRODUCT.md
+/.claude/
+/.impeccable/
+/experiment/

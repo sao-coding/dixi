@@ -1,0 +1,12 @@
+{
+  "name": "Dixi",
+  "slug": "dixi",
+  "identifier": "com.saocoding.dixi",
+  "version": "0.0.0",
+  "buildCommand": "go run ./tools/cli",
+  "out": "build",
+  "i18n": { "dir": "locales", "source": "zh-Hant" },
+  "linux": {
+    "formats": []
+  }
+}
