@@ -2,6 +2,7 @@ package tone
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -93,6 +94,7 @@ func JourneyOf(lib *chat.Library, person string) *Journey {
 		}
 	}
 	j.Spree = longestSpree(run)
+	j.First.conv = nil // 整段對話不能跟著存
 	start := time.UnixMilli(j.First.T)
 	slices.Sort(alone)
 	both := coveredBy(lib, cs)
@@ -405,7 +407,8 @@ func ranksIn(lib *chat.Library, cs []*chat.Conv, since int64) *Ranks {
 			x.given[was]++
 		}
 		// 話多的人本來就常被接到，所以要扣掉。同一個頻道、同一個月分開算，免得把「剛好同時在」當成偏心
-		for _, x := range months {
+		for _, k := range slices.Sorted(maps.Keys(months)) { // 照順序加，小數才會每次都一樣
+			x := months[k]
 			for p, k := range x.n {
 				n[p] += k
 			}
@@ -487,10 +490,10 @@ func evenly(all, given map[string]int) map[[2]string]float64 {
 	for _, k := range cols {
 		col[k] = float64(given[k])
 	}
-	fit := func(to []string, want map[string]int, set, by map[string]float64) (off float64) {
+	fit := func(to, from []string, want map[string]int, set, by map[string]float64) (off float64) {
 		sum := 0.0
-		for _, v := range by {
-			sum += v
+		for _, k := range from { // 照固定的順序加，小數才會每次都一樣
+			sum += by[k]
 		}
 		for _, k := range to {
 			now := float64(want[k]) / max(sum-by[k], 1e-9)
@@ -500,7 +503,7 @@ func evenly(all, given map[string]int) map[[2]string]float64 {
 		return off
 	}
 	for range 200 {
-		if off := fit(rows, all, row, col); fit(cols, given, col, row) < 1e-3 && off < 1e-3 {
+		if off := fit(rows, cols, all, row, col); fit(cols, rows, given, col, row) < 1e-3 && off < 1e-3 {
 			break
 		}
 	}

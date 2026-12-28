@@ -2,6 +2,7 @@ package tone
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -47,7 +48,7 @@ type ColdTopic struct {
 	T       int64
 	Text    string
 	Start   string // 給 Search/Open 定位用；非文字則是空字串
-	text    bool
+	text    bool   // 只有排序時用
 }
 
 // Topics 是一個群組或頻道裡「誰開話題、有沒有人接」的統計。
@@ -283,7 +284,8 @@ func topicsOf(cs []*chat.Conv, since int64, key func(*chat.Conv, chat.Msg) strin
 
 	var othWaitSum int64
 	var othReplySum int
-	for k, a := range stats {
+	for _, k := range slices.Sorted(maps.Keys(stats)) { // 同名又一樣多的，每次都要照同樣的順序
+		a := stats[k]
 		out.Total += a.n
 		w := buildWho(k, a)
 		out.ByCount = append(out.ByCount, w)
@@ -308,13 +310,13 @@ func topicsOf(cs []*chat.Conv, since int64, key func(*chat.Conv, chat.Msg) strin
 		out.Others.Replies = round1(float64(othReplySum) / float64(out.Others.Answered))
 	}
 
-	slices.SortFunc(out.ByCount, func(a, b TopicWho) int {
+	slices.SortStableFunc(out.ByCount, func(a, b TopicWho) int {
 		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(b.Answered, a.Answered), cmp.Compare(a.Name, b.Name))
 	})
-	slices.SortFunc(out.ByRate, func(a, b TopicWho) int {
+	slices.SortStableFunc(out.ByRate, func(a, b TopicWho) int {
 		return cmp.Or(cmp.Compare(b.Rate(), a.Rate()), cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
-	slices.SortFunc(cold, func(a, b ColdTopic) int {
+	slices.SortStableFunc(cold, func(a, b ColdTopic) int {
 		if a.text != b.text {
 			return map[bool]int{true: -1, false: 1}[a.text]
 		}
@@ -322,6 +324,9 @@ func topicsOf(cs []*chat.Conv, since int64, key func(*chat.Conv, chat.Msg) strin
 	})
 	if len(cold) > coldTopicCap {
 		cold = cold[:coldTopicCap]
+	}
+	for i := range cold {
+		cold[i].text = false // 存起來再讀回來才會一樣
 	}
 	out.Cold = cold
 	return out
