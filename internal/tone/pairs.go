@@ -2,6 +2,7 @@ package tone
 
 import (
 	"math/rand/v2"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -104,6 +105,11 @@ func turnsOf(c *chat.Conv) []turn {
 	return ts
 }
 
+// linked 是這一輪有按回覆的。
+func linked(t turn) bool {
+	return slices.ContainsFunc(t.msgs, func(m chat.Msg) bool { return m.To != nil })
+}
+
 func texts(ms []chat.Msg) []string {
 	out := make([]string, len(ms))
 	for i, m := range ms {
@@ -163,8 +169,19 @@ func pairsOf(lp *lang.Pack, c *chat.Conv, names *chat.Names, since int64, drop *
 		return seen[k] == 2
 	}
 	for i := 1; i < len(ts); i++ {
-		r, p := ts[i], ts[i-1]
-		if !r.me || p.me || p.session != r.session || r.msgs[0].T < since || c.Room() && r.msgs[0].T-p.msgs[len(p.msgs)-1].T > roomGap.Milliseconds() {
+		r := ts[i]
+		if !r.me || r.msgs[0].T < since {
+			continue
+		}
+		q := answering(c, ts, i)
+		if q == lost && !c.Room() { // 只有兩個人，不會認錯人
+			q = i - 1
+		}
+		if q < 0 {
+			continue
+		}
+		p := ts[q]
+		if p.me || p.session != r.session || c.Room() && !linked(r) && r.msgs[0].T-p.msgs[len(p.msgs)-1].T > roomGap.Milliseconds() {
 			continue
 		}
 		if !allText(r.msgs) || !allText(p.msgs) {
@@ -177,25 +194,26 @@ func pairsOf(lp *lang.Pack, c *chat.Conv, names *chat.Names, since int64, drop *
 			drop.Long++
 			continue
 		}
-		if private(i, strings.Join(reply, "\n")) || private(i-1, strings.Join(texts(p.msgs), "\n")) {
+		if private(i, strings.Join(reply, "\n")) || private(q, strings.Join(texts(p.msgs), "\n")) {
 			drop.Private++
 			continue
 		}
 		// 往前補上文；碰到個資或太長就停在那裡，不把整組丟掉。
-		from, size := i-1, chat.RuneLen(strings.Join(texts(p.msgs), ""))
-		for k := i - 2; k >= 0 && i-k <= maxTurns && ts[k].session == r.session; k-- {
+		// 回的是更早的一則時，中間別人插進來的話不放進去。
+		from, size := q, chat.RuneLen(strings.Join(texts(p.msgs), ""))
+		for k := q - 1; k >= 0 && q-k < maxTurns && ts[k].session == r.session; k-- {
 			t := strings.Join(texts(ts[k].msgs), "\n")
 			if size += chat.RuneLen(t); size > maxContext || private(k, t) {
 				break
 			}
 			from = k
 		}
-		if i-from < 2 { // 只有一輪上文，看不出在聊什麼
+		if q-from < 1 { // 只有一輪上文，看不出在聊什麼
 			drop.Short++
 			continue
 		}
-		ctx := make([]Turn, 0, i-from)
-		for _, t := range ts[from:i] {
+		ctx := make([]Turn, 0, q-from+1)
+		for _, t := range ts[from : q+1] {
 			x := Turn{Me: t.me, Msgs: texts(t.msgs)}
 			if c.Room() && !t.me {
 				x.Who = c.Nick(t.who)

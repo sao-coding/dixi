@@ -152,14 +152,23 @@ func (d *DB) Library(me map[string]string, mute chat.Mute) (*chat.Library, error
 	var c *chat.Conv
 	var last int64
 	var old map[int64]string
-	if err := d.each(`SELECT conv, t, sender, kind, pic, body, coalesce(account, 0), lone IS NOT NULL, instr(coalesce(more, ''), '"forwarded_from"') + instr(coalesce(more, ''), '"type":"forward"') > 0, iif(pic=1 OR (kind=0 AND instr(coalesce(more, ''), '"mentions"') > 0), coalesce(more, ''), '') FROM messages ORDER BY conv, t, n`, func(r *sql.Rows) error {
+	var mids []string       // 這個對話每一則的編號
+	var asks map[int]string // 第幾則回覆了哪個編號
+	link := func() {
+		if c != nil {
+			answer(c, mids, asks)
+		}
+		mids, asks = mids[:0], nil
+	}
+	if err := d.each(`SELECT conv, t, sender, kind, pic, body, coalesce(account, 0), lone IS NOT NULL, instr(coalesce(more, ''), '"forwarded_from"') + instr(coalesce(more, ''), '"type":"forward"') > 0, iif(pic=1 OR (kind=0 AND instr(coalesce(more, ''), '"mentions"') > 0), coalesce(more, ''), ''), coalesce(mid, ''), coalesce(reply, '') FROM messages ORDER BY conv, t, n`, func(r *sql.Rows) error {
 		var conv, who, by int64
 		var m chat.Msg
-		var more string
-		if err := r.Scan(&conv, &m.T, &who, &m.Kind, &m.Pic, &m.Text, &by, &m.Lone, &m.Fwd, &more); err != nil {
+		var more, mid, reply string
+		if err := r.Scan(&conv, &m.T, &who, &m.Kind, &m.Pic, &m.Text, &by, &m.Lone, &m.Fwd, &more, &mid, &reply); err != nil {
 			return err
 		}
 		if conv != last {
+			link()
 			if c, last = at[conv], conv; c != nil {
 				old = alias[c.Source]
 			}
@@ -180,11 +189,19 @@ func (d *DB) Library(me map[string]string, mute chat.Mute) (*chat.Library, error
 		} else if now := old[who]; now != "" { // 有編號之前匯入的，看這個名字是誰用過的
 			m.Who = now
 		}
+		if reply != "" {
+			if asks == nil {
+				asks = map[int]string{}
+			}
+			asks[len(c.Msgs)] = reply
+		}
+		mids = append(mids, mid)
 		c.Msgs = append(c.Msgs, m)
 		return nil
 	}); err != nil {
 		return nil, err
 	}
+	link()
 	var lineOld int
 	if d.db.QueryRow(`SELECT 1 WHERE EXISTS (SELECT 1 FROM conversations WHERE source=? AND gone=0) AND NOT EXISTS (SELECT 1 FROM facts WHERE k='line_video')`, chat.LineSource).Scan(&lineOld) == nil {
 		lib.LineOld = true
@@ -208,6 +225,25 @@ func (d *DB) Library(me map[string]string, mute chat.Mute) (*chat.Library, error
 	}
 	lib.Assign(of)
 	return lib, nil
+}
+
+// answer 把按了回覆的接到原本那一則。mids 跟 c.Msgs 對齊，asks 是第幾則回覆了哪個編號。
+func answer(c *chat.Conv, mids []string, asks map[int]string) {
+	if len(asks) == 0 {
+		return
+	}
+	want := map[string]*chat.To{}
+	for i, id := range asks {
+		if want[id] == nil {
+			want[id] = &chat.To{}
+		}
+		c.Msgs[i].To = want[id]
+	}
+	for i, id := range mids {
+		if x := want[id]; x != nil {
+			x.Who, x.T = c.Msgs[i].Who, c.Msgs[i].T
+		}
+	}
 }
 
 func (d *DB) each(q string, fn func(*sql.Rows) error, args ...any) error {

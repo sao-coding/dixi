@@ -302,6 +302,9 @@ func lurkers(r *tone.Ranks, where string) {
 
 func answers(r *tone.Ranks) {
 	sub := locales.JourneyReplySub()
+	if r.Linked > 0 {
+		sub = locales.JourneyReplyLinked()
+	}
 	c := charts.ReplyList{Sub: sub, Top: 5}
 	for _, x := range r.Pairs[:min(len(r.Pairs), manyRows)] {
 		c.Rows = append(c.Rows, charts.ReplyRow{Who: charts.TopRow{ID: x.Name, Name: x.Name, Mine: x.Me}, To: charts.TopRow{ID: x.To.Name, Name: x.To.Name, Mine: x.To.Me}, N: x.To.N, All: x.N, Usual: x.Usual})

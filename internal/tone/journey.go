@@ -281,6 +281,7 @@ type Ranks struct {
 	Left   int       // 已經退出，所以沒列進 Quiet 的有幾個
 	Pairs  []Replies // 特別常接某個人的話的人
 	Even   int       // 接話次數夠多，但沒有特別常接誰的有幾個
+	Linked int       // 接話裡有幾次是按了回覆的，其他的是照時間推測
 	Topics *Topics   // 誰開話題、有沒有人接
 }
 
@@ -364,7 +365,8 @@ func ranksIn(lib *chat.Library, cs []*chat.Conv, since int64) *Ranks {
 		}
 		months := map[string]*month{}
 		prev, prevT := "", int64(0)
-		for _, m := range c.Msgs {
+		told := map[string]bool{} // 這一輪已經算過接了誰
+		for i, m := range c.Msgs {
 			if m.Kind == chat.System {
 				continue
 			}
@@ -393,9 +395,22 @@ func ranksIn(lib *chat.Library, cs []*chat.Conv, since int64) *Ranks {
 			if t.Hour() < NightEnd {
 				nights[who][day] = true
 			}
-			if was == "" || was == who || wasT < since || m.T-wasT > roomGap.Milliseconds() {
+			if was != who {
+				clear(told)
+			}
+			if m.To != nil { // 按了回覆，不管隔多久、中間有誰插話
+				j := repliedTo(c, &c.Msgs[i])
+				if j < 0 || c.Msgs[j].T < since {
+					continue
+				}
+				if was = key(c, c.Msgs[j]); was == "" || was == who || told[was] {
+					continue
+				}
+				r.Linked++
+			} else if was == "" || was == who || wasT < since || m.T-wasT > roomGap.Milliseconds() || repliesLater(c, i, who, key) {
 				continue
 			}
+			told[was] = true
 			k := t.Format("2006-01")
 			x := months[k]
 			if x == nil {
@@ -480,6 +495,22 @@ func ranksIn(lib *chat.Library, cs []*chat.Conv, since int64) *Ranks {
 	slices.SortFunc(r.Pairs, func(a, b Replies) int { return cmp.Or(cmp.Compare(b.N, a.N), order(a.Talker, b.Talker)) })
 	r.Topics = topicsOf(cs, since, key, person)
 	return r
+}
+
+// repliesLater 是這個人同一輪後面有按回覆，那就照回覆算，前面這句不用再猜。
+func repliesLater(c *chat.Conv, i int, who string, key func(*chat.Conv, chat.Msg) string) bool {
+	for _, m := range c.Msgs[i+1:] {
+		if m.Kind == chat.System || m.Pic == chat.Call {
+			continue
+		}
+		if key(c, m) != who {
+			return false
+		}
+		if m.To != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // evenly 是大家都不偏心的話，每個人會接到每個人幾次。all 是每個人接了幾次，given 是每個人的話被接了幾次。

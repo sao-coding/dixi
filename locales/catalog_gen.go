@@ -9420,6 +9420,18 @@ func (msgs Messages) JourneyReplyRest(n int) string {
 	return Catalog.Format(msgs.locale, "journeyReplyRest", map[string]any{"n": n})
 }
 
+// JourneyReplyLinked says "有按「回覆」的照回覆的對象算；沒按的，別人說完 5 分鐘內換這個人開口算接話，是推測"
+// in the language the app shows.
+func JourneyReplyLinked() string {
+	return Catalog.Say("journeyReplyLinked", nil)
+}
+
+// JourneyReplyLinked says "有按「回覆」的照回覆的對象算；沒按的，別人說完 5 分鐘內換這個人開口算接話，是推測"
+// in the language of msgs.
+func (msgs Messages) JourneyReplyLinked() string {
+	return Catalog.Format(msgs.locale, "journeyReplyLinked", nil)
+}
+
 // JourneyReplySub says "別人說完 5 分鐘內換這個人開口，算接一次話，連傳好幾則也只算一次"
 // in the language the app shows.
 func JourneyReplySub() string {
@@ -21886,6 +21898,18 @@ func TopicNobody() string {
 // in the language of msgs.
 func (msgs Messages) TopicNobody() string {
 	return Catalog.Format(msgs.locale, "topicNobody", nil)
+}
+
+// TopicLinked says "有按「回覆」的照回覆算"
+// in the language the app shows.
+func TopicLinked() string {
+	return Catalog.Say("topicLinked", nil)
+}
+
+// TopicLinked says "有按「回覆」的照回覆算"
+// in the language of msgs.
+func (msgs Messages) TopicLinked() string {
+	return Catalog.Format(msgs.locale, "topicLinked", nil)
 }
 
 // TopicNone says "{where, select, server {這段時間你在這個伺服器沒有開過話題} channel {…"

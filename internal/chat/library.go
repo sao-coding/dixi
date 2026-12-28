@@ -71,7 +71,14 @@ type Msg struct {
 	Fwd      bool   // 匯出檔寫明是轉傳的
 	cleanSet bool   // 是否已快取移除標註後的算詞文字（由 Settle 設定）
 	clean    string // 空字串表示算詞直接用 Text；不改訊息原文
+	To       *To    // 回覆哪一則。平台有寫明才有，從資料庫讀出來時才接上
 	More     *More  // 統計用不到的。只有剛讀進來，或要匯出時才有
+}
+
+// To 是被回覆的那一則是誰、什麼時候說的。按了回覆但找不到原本那一則時，T 是 0。
+type To struct {
+	Who string
+	T   int64
 }
 
 func (m *Msg) wordText() string {

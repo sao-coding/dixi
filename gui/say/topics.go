@@ -36,6 +36,13 @@ func WhereCode(where string) string {
 }
 
 func TopicRuleText(t *tone.Topics) string {
+	if t.Linked {
+		return locales.UiThen(topicRule(t), locales.TopicLinked())
+	}
+	return topicRule(t)
+}
+
+func topicRule(t *tone.Topics) string {
 	if t.OpenMin == t.OpenMax && t.ReplyMin == t.ReplyMax {
 		return locales.TopicRule(fmt.Sprint(t.OpenMin), fmt.Sprint(t.ReplyMin))
 	}

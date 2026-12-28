@@ -54,6 +54,7 @@ type ColdTopic struct {
 // Topics 是一個群組或頻道裡「誰開話題、有沒有人接」的統計。
 type Topics struct {
 	OpenMin, OpenMax   int         // 安靜超過幾分鐘算開話題（依群組或各頻道熱度調整）
+	Linked             bool        // 有人按了回覆，那些照回覆算
 	ReplyMin, ReplyMax int         // 開話題後幾分鐘內有別人回算有人接
 	Total              int         // 一共開了幾次話題
 	Mine               TopicWho    // 你的表現（N == 0 表示這段時間沒開過）
@@ -108,7 +109,9 @@ type topicEvent struct {
 	answered bool
 	waitSec  int
 	replies  int
+	at       int // 開話題的是第幾則
 	active   bool
+	linked   bool // 用到了平台寫明的回覆
 }
 
 // scanConvTopics 掃一段對話裡的開話題與接話。系統訊息、通話、自動回覆和機器人已事先略過。
@@ -124,8 +127,13 @@ func scanConvTopicsRange(c *chat.Conv, from, until int64, key func(*chat.Conv, c
 	openMs, replyMs := openGap.Milliseconds(), replyWin.Milliseconds()
 	openMin, replyMin := int(openGap/time.Minute), int(replyWin/time.Minute)
 
+	late := repliesTo(c, key)
 	var cur topicEvent
 	flush := func() {
+		if x, ok := late[cur.at]; ok && cur.active && !cur.answered { // 超過時間才看到，但按了回覆
+			cur.answered, cur.linked = true, true
+			cur.waitSec, cur.replies = max(0, int((x-cur.t0)/1000)), 1
+		}
 		if cur.active && cur.t0 >= from && (until == 0 || cur.t0 < until) {
 			emit(openMin, replyMin, cur)
 		}
@@ -145,7 +153,10 @@ func scanConvTopicsRange(c *chat.Conv, from, until int64, key func(*chat.Conv, c
 			continue
 		}
 		who := key(c, m)
-		if cur.active && m.T-cur.t0 <= replyMs && who != "" && who != cur.opener {
+		to := repliedTo(c, &c.Msgs[i])
+		old := to >= 0 && c.Msgs[to].T < cur.t0 // 按了回覆，回的是這個話題之前的事
+		if cur.active && m.T-cur.t0 <= replyMs && who != "" && who != cur.opener && !old && to != lost {
+			cur.linked = cur.linked || to >= 0
 			if !cur.answered {
 				cur.answered = true
 				cur.waitSec = max(0, int((m.T-cur.t0)/1000))
@@ -154,13 +165,38 @@ func scanConvTopicsRange(c *chat.Conv, from, until int64, key func(*chat.Conv, c
 		}
 		if prevT == 0 || m.T-prevT >= openMs {
 			flush()
-			if who != "" {
-				cur = topicEvent{opener: who, t0: m.T, msg: m, active: true}
+			if other := to == lost || to >= 0 && key(c, c.Msgs[to]) != who; who != "" && !other { // 安靜很久之後回覆別人以前說的，不是開話題
+				cur = topicEvent{opener: who, t0: m.T, msg: m, at: i, active: true}
 			}
 		}
 		prevT = m.T
 	}
 	flush()
+}
+
+// repliesTo 是每一則最早被別人按回覆是什麼時候，只看同一段對話（6 小時內）。用第幾則查。
+func repliesTo(c *chat.Conv, key func(*chat.Conv, chat.Msg) string) map[int]int64 {
+	var out map[int]int64
+	for i := range c.Msgs {
+		m := &c.Msgs[i]
+		if m.To == nil || m.T-m.To.T >= sessionGap.Milliseconds() {
+			continue
+		}
+		j := repliedTo(c, m)
+		if j < 0 {
+			continue
+		}
+		if who := key(c, *m); who == "" || who == key(c, c.Msgs[j]) {
+			continue
+		}
+		if out == nil {
+			out = map[int]int64{}
+		}
+		if _, ok := out[j]; !ok {
+			out[j] = m.T
+		}
+	}
+	return out
 }
 
 // roomSpeakerKey 分辨群組裡每一則的說話者。空字串代表認不出是誰。
@@ -230,6 +266,7 @@ func topicsOf(cs []*chat.Conv, since int64, key func(*chat.Conv, chat.Msg) strin
 	stats := map[string]*acc{}
 	var cold []ColdTopic
 	var openMin, openMax, replyMin, replyMax int
+	linked := false
 
 	for _, c := range cs {
 		scanConvTopics(c, since, key, func(om, rm int, ev topicEvent) {
@@ -241,6 +278,7 @@ func topicsOf(cs []*chat.Conv, since int64, key func(*chat.Conv, chat.Msg) strin
 				replyMin = rm
 			}
 			replyMax = max(replyMax, rm)
+			linked = linked || ev.linked
 
 			a := stats[ev.opener]
 			if a == nil {
@@ -278,6 +316,7 @@ func topicsOf(cs []*chat.Conv, since int64, key func(*chat.Conv, chat.Msg) strin
 	out := &Topics{
 		OpenMin: openMin, OpenMax: openMax,
 		ReplyMin: replyMin, ReplyMax: replyMax,
+		Linked: linked,
 		Mine:   TopicWho{Talker: Talker{Name: "你", Me: true}, WaitSec: -1},
 		Others: TopicAvg{WaitSec: -1},
 	}
