@@ -202,6 +202,11 @@ func (f *finding) wherePick(p ui.Element, open *ui.Signal[bool]) {
 
 func (f *finding) whenPick(p ui.Element, open *ui.Signal[bool]) {
 	p.Label(locales.FindWhen()).Style(s.Width(324), s.Padding(14), s.Gap(12), s.Radius(12), s.Background(s.Palette.Background), s.MaxHeight(s.Percent(80)), s.Overflow(s.Scroll))
+	// 名單可能還在讀（紀錄放掉之後重讀要一兩秒）。讀好就重做一次，才會有年份，月曆也才開在對的月份
+	ui.Show(func() bool { return f.shelf.Get() != nil }, func() { f.whenDays(open) }, func() { f.whenDays(open) })
+}
+
+func (f *finding) whenDays(open *ui.Signal[bool]) {
 	ui.Row().Style(s.Wrap(true), s.Gap(6), s.NoShrink(true)).Children(func() {
 		look.PickChip(locales.FindAnyDate(), func() bool { return f.Days.Get().IsZero() }, func() { f.Days.Set(ui.DateRange{}); open.Set(false) })
 		if x := f.shelf.Peek(); x != nil {

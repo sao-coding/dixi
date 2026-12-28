@@ -90,3 +90,29 @@ func TestPickerMonth(t *testing.T) {
 	r.App.Hunt.Source.Set("沒有這個平台")
 	opens("", r.App.C.Now())
 }
+
+// 名單還沒讀好就打開日期選單：讀好之後要自己換到最新一則訊息的月份，年份也要出來。
+func TestPickerEarly(t *testing.T) {
+	r, _, _ := guitest.Ready(t)
+	r.Idle()
+	shelf, err := r.App.Core.Shelf(r.App.State.Peek().Target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var last int64
+	for _, x := range shelf.Threads {
+		last = max(last, x.Last)
+	}
+	want := i18n.FormatDate(guitest.Lang(), time.UnixMilli(last), i18n.DateOptions{Skeleton: "yMMMM"})
+	free := r.App.Core.Block() // 讓名單讀不到，像在重讀幾十萬則
+	r.App.GoFind()
+	r.Win.Advance(100 * time.Millisecond)
+	r.Click("什麼時候說的")
+	early := r.Win.HasText(want)
+	free()
+	if early {
+		t.Fatal("名單還沒讀好就知道月份，測不出東西")
+	}
+	r.Wait("月曆換到 "+want, func() bool { return r.Win.HasText(want) })
+	r.See("2025")
+}

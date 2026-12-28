@@ -217,6 +217,12 @@ func gone(f string) error {
 
 // ---------- 聊天紀錄 ----------
 
+// Block 占住聊天紀錄，要用的人都得等 free。給畫面的測試模擬「還在讀」。
+func (c *Core) Block() (free func()) {
+	c.data.Lock()
+	return c.data.Unlock
+}
+
 // restAfter 是多久沒用到聊天紀錄就放掉。幾十萬則要佔一百多 MB，重讀只要一兩秒。
 const restAfter = 5 * time.Minute
 
