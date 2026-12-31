@@ -350,8 +350,8 @@ func TestManualAndRestore(t *testing.T) {
 	if got := time.UnixMilli(p.since).Year(); got != 2024 {
 		t.Error("從哪年看起：", got)
 	}
-	train, test, _, _ := Pairs(lib, Options{Levels: cut, Now: nowFor})
-	for _, x := range append(train, test...) {
+	sp := Pairs(lib, Options{Levels: cut, Now: nowFor})
+	for _, x := range append(slices.Clone(sp.Train), append(slices.Clone(sp.Valid), sp.Test...)...) {
 		if yearOf(x.T) < 2024 {
 			t.Fatal("不採用的年份還是進了範例：", yearOf(x.T))
 		}

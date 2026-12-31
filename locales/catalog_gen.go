@@ -84,13 +84,13 @@ func (msgs Messages) AiAutoFind() string {
 	return Catalog.Format(msgs.locale, "aiAutoFind", nil)
 }
 
-// AiAvoided says "對方的名字、電話、連結和敏感話題已經避開，但綽號可能會漏掉。"
+// AiAvoided says "電話、網址、地址這類聯絡方式已經避開。人名和不想給 AI 看的話題，到「AI …"
 // in the language the app shows.
 func AiAvoided() string {
 	return Catalog.Say("aiAvoided", nil)
 }
 
-// AiAvoided says "對方的名字、電話、連結和敏感話題已經避開，但綽號可能會漏掉。"
+// AiAvoided says "電話、網址、地址這類聯絡方式已經避開。人名和不想給 AI 看的話題，到「AI …"
 // in the language of msgs.
 func (msgs Messages) AiAvoided() string {
 	return Catalog.Format(msgs.locale, "aiAvoided", nil)
@@ -106,6 +106,18 @@ func AiBefore() string {
 // in the language of msgs.
 func (msgs Messages) AiBefore() string {
 	return Catalog.Format(msgs.locale, "aiBefore", nil)
+}
+
+// AiBuildRounds says "做完自動檢查時，會多問 AI 約 {min} 到 {max} …"
+// in the language the app shows.
+func AiBuildRounds(min string, max string) string {
+	return Catalog.Say("aiBuildRounds", map[string]any{"min": min, "max": max})
+}
+
+// AiBuildRounds says "做完自動檢查時，會多問 AI 約 {min} 到 {max} …"
+// in the language of msgs.
+func (msgs Messages) AiBuildRounds(min string, max string) string {
+	return Catalog.Format(msgs.locale, "aiBuildRounds", map[string]any{"min": min, "max": max})
 }
 
 // AiChatter says "聊天和出題用的模型"
@@ -3756,6 +3768,18 @@ func (msgs Messages) ChartYearSummaryBest(year string, n int, day string, count 
 	return Catalog.Format(msgs.locale, "chartYearSummaryBest", map[string]any{"year": year, "n": n, "day": day, "count": count})
 }
 
+// ChatCannotPretend says "這個對象不能拿來試聊。"
+// in the language the app shows.
+func ChatCannotPretend() string {
+	return Catalog.Say("chatCannotPretend", nil)
+}
+
+// ChatCannotPretend says "這個對象不能拿來試聊。"
+// in the language of msgs.
+func (msgs Messages) ChatCannotPretend() string {
+	return Catalog.Format(msgs.locale, "chatCannotPretend", nil)
+}
+
 // ChatCantTalk says "它還不會講話"
 // in the language the app shows.
 func ChatCantTalk() string {
@@ -3934,6 +3958,54 @@ func ChatPlaceholder() string {
 // in the language of msgs.
 func (msgs Messages) ChatPlaceholder() string {
 	return Catalog.Format(msgs.locale, "chatPlaceholder", nil)
+}
+
+// ChatPretendEmpty says "{rel, select, family {家人} partner {另一半} work {長輩或工作上的人} other {朋友}}，模擬跟{name}…"
+// in the language the app shows.
+func ChatPretendEmpty(rel string, name string) string {
+	return Catalog.Say("chatPretendEmpty", map[string]any{"rel": rel, "name": name})
+}
+
+// ChatPretendEmpty says "{rel, select, family {家人} partner {另一半} work {長輩或工作上的人} other {朋友}}，模擬跟{name}…"
+// in the language of msgs.
+func (msgs Messages) ChatPretendEmpty(rel string, name string) string {
+	return Catalog.Format(msgs.locale, "chatPretendEmpty", map[string]any{"rel": rel, "name": name})
+}
+
+// ChatPretendLabel says "假裝跟誰聊"
+// in the language the app shows.
+func ChatPretendLabel() string {
+	return Catalog.Say("chatPretendLabel", nil)
+}
+
+// ChatPretendLabel says "假裝跟誰聊"
+// in the language of msgs.
+func (msgs Messages) ChatPretendLabel() string {
+	return Catalog.Format(msgs.locale, "chatPretendLabel", nil)
+}
+
+// ChatPretendNone says "一般朋友"
+// in the language the app shows.
+func ChatPretendNone() string {
+	return Catalog.Say("chatPretendNone", nil)
+}
+
+// ChatPretendNone says "一般朋友"
+// in the language of msgs.
+func (msgs Messages) ChatPretendNone() string {
+	return Catalog.Format(msgs.locale, "chatPretendNone", nil)
+}
+
+// ChatPretendNote says "會帶入最近對話，遮字照套"
+// in the language the app shows.
+func ChatPretendNote() string {
+	return Catalog.Say("chatPretendNote", nil)
+}
+
+// ChatPretendNote says "會帶入最近對話，遮字照套"
+// in the language of msgs.
+func (msgs Messages) ChatPretendNote() string {
+	return Catalog.Format(msgs.locale, "chatPretendNote", nil)
 }
 
 // ChatRoleLabel says "你扮演它的誰"
@@ -4200,6 +4272,18 @@ func (msgs Messages) ErrBadFile() string {
 	return Catalog.Format(msgs.locale, "errBadFile", nil)
 }
 
+// ErrBadLine says "讀不懂第 {n} 行：{why}"
+// in the language the app shows.
+func ErrBadLine(n string, why string) string {
+	return Catalog.Say("errBadLine", map[string]any{"n": n, "why": why})
+}
+
+// ErrBadLine says "讀不懂第 {n} 行：{why}"
+// in the language of msgs.
+func (msgs Messages) ErrBadLine(n string, why string) string {
+	return Catalog.Format(msgs.locale, "errBadLine", map[string]any{"n": n, "why": why})
+}
+
 // ErrBadQuestions says "AI 沒有出好題目，請再試一次。"
 // in the language the app shows.
 func ErrBadQuestions() string {
@@ -4210,6 +4294,30 @@ func ErrBadQuestions() string {
 // in the language of msgs.
 func (msgs Messages) ErrBadQuestions() string {
 	return Catalog.Format(msgs.locale, "errBadQuestions", nil)
+}
+
+// ErrBadShape says "讀不懂 shape.json：{why}"
+// in the language the app shows.
+func ErrBadShape(why string) string {
+	return Catalog.Say("errBadShape", map[string]any{"why": why})
+}
+
+// ErrBadShape says "讀不懂 shape.json：{why}"
+// in the language of msgs.
+func (msgs Messages) ErrBadShape(why string) string {
+	return Catalog.Format(msgs.locale, "errBadShape", map[string]any{"why": why})
+}
+
+// ErrBadStyle says "讀不懂 style.json：{why}"
+// in the language the app shows.
+func ErrBadStyle(why string) string {
+	return Catalog.Say("errBadStyle", map[string]any{"why": why})
+}
+
+// ErrBadStyle says "讀不懂 style.json：{why}"
+// in the language of msgs.
+func (msgs Messages) ErrBadStyle(why string) string {
+	return Catalog.Format(msgs.locale, "errBadStyle", map[string]any{"why": why})
 }
 
 // ErrBroken says "上次的進度讀不出來，已經另外備份。請重新開始。"
@@ -4570,6 +4678,18 @@ func ErrNoChats() string {
 // in the language of msgs.
 func (msgs Messages) ErrNoChats() string {
 	return Catalog.Format(msgs.locale, "errNoChats", nil)
+}
+
+// ErrNoFolder says "建不了資料夾：{why}"
+// in the language the app shows.
+func ErrNoFolder(why string) string {
+	return Catalog.Say("errNoFolder", map[string]any{"why": why})
+}
+
+// ErrNoFolder says "建不了資料夾：{why}"
+// in the language of msgs.
+func (msgs Messages) ErrNoFolder(why string) string {
+	return Catalog.Format(msgs.locale, "errNoFolder", map[string]any{"why": why})
 }
 
 // ErrNoHome says "找不到 Dixi 自己放在哪裡：{why}"
@@ -6012,37 +6132,37 @@ func (msgs Messages) FileFacts(a string, b string) string {
 	return Catalog.Format(msgs.locale, "fileFacts", map[string]any{"a": a, "b": b})
 }
 
-// FileFolder says "Claude 技能資料夾"
+// FileFolder says "語氣分身資料夾"
 // in the language the app shows.
 func FileFolder() string {
 	return Catalog.Say("fileFolder", nil)
 }
 
-// FileFolder says "Claude 技能資料夾"
+// FileFolder says "語氣分身資料夾"
 // in the language of msgs.
 func (msgs Messages) FileFolder() string {
 	return Catalog.Format(msgs.locale, "fileFolder", nil)
 }
 
-// FileFolderText says "選好位置後建一個 {folder} 資料夾，裡面是成品和純文字版。"
+// FileFolderText says "選好位置後建一個 {folder} 資料夾，裡面有給 AI …"
 // in the language the app shows.
 func FileFolderText(folder string) string {
 	return Catalog.Say("fileFolderText", map[string]any{"folder": folder})
 }
 
-// FileFolderText says "選好位置後建一個 {folder} 資料夾，裡面是成品和純文字版。"
+// FileFolderText says "選好位置後建一個 {folder} 資料夾，裡面有給 AI …"
 // in the language of msgs.
 func (msgs Messages) FileFolderText(folder string) string {
 	return Catalog.Format(msgs.locale, "fileFolderText", map[string]any{"folder": folder})
 }
 
-// FileFolderWhere says "技能資料夾要放在哪裡"
+// FileFolderWhere says "語氣分身資料夾要放在哪裡"
 // in the language the app shows.
 func FileFolderWhere() string {
 	return Catalog.Say("fileFolderWhere", nil)
 }
 
-// FileFolderWhere says "技能資料夾要放在哪裡"
+// FileFolderWhere says "語氣分身資料夾要放在哪裡"
 // in the language of msgs.
 func (msgs Messages) FileFolderWhere() string {
 	return Catalog.Format(msgs.locale, "fileFolderWhere", nil)
@@ -6144,13 +6264,13 @@ func (msgs Messages) FileOverwrite() string {
 	return Catalog.Format(msgs.locale, "fileOverwrite", nil)
 }
 
-// FileOverwriteText says "{folder} 裡已經有檔案。裡面的 SKILL.md 和 system-prompt.md 會換成現在這一版，其他檔案不動。"
+// FileOverwriteText says "{folder} 裡已經有檔案。裡面的說明、data 和 bin 會換成現在這一版，其他檔案不動。"
 // in the language the app shows.
 func FileOverwriteText(folder string) string {
 	return Catalog.Say("fileOverwriteText", map[string]any{"folder": folder})
 }
 
-// FileOverwriteText says "{folder} 裡已經有檔案。裡面的 SKILL.md 和 system-prompt.md 會換成現在這一版，其他檔案不動。"
+// FileOverwriteText says "{folder} 裡已經有檔案。裡面的說明、data 和 bin 會換成現在這一版，其他檔案不動。"
 // in the language of msgs.
 func (msgs Messages) FileOverwriteText(folder string) string {
 	return Catalog.Format(msgs.locale, "fileOverwriteText", map[string]any{"folder": folder})
@@ -6240,16 +6360,76 @@ func (msgs Messages) FileSaved(path string) string {
 	return Catalog.Format(msgs.locale, "fileSaved", map[string]any{"path": path})
 }
 
-// FileSkillText says "給支援 skill 的 AI 用，例如 Claude、Antigravity。"
+// FileStepCards says "第 4／5 步：找 AI 猜不像的錯誤示範"
 // in the language the app shows.
-func FileSkillText() string {
-	return Catalog.Say("fileSkillText", nil)
+func FileStepCards() string {
+	return Catalog.Say("fileStepCards", nil)
 }
 
-// FileSkillText says "給支援 skill 的 AI 用，例如 Claude、Antigravity。"
+// FileStepCards says "第 4／5 步：找 AI 猜不像的錯誤示範"
 // in the language of msgs.
-func (msgs Messages) FileSkillText() string {
-	return Catalog.Format(msgs.locale, "fileSkillText", nil)
+func (msgs Messages) FileStepCards() string {
+	return Catalog.Format(msgs.locale, "fileStepCards", nil)
+}
+
+// FileStepContrast says "第 1／5 步：整理你跟別人回覆的差別"
+// in the language the app shows.
+func FileStepContrast() string {
+	return Catalog.Say("fileStepContrast", nil)
+}
+
+// FileStepContrast says "第 1／5 步：整理你跟別人回覆的差別"
+// in the language of msgs.
+func (msgs Messages) FileStepContrast() string {
+	return Catalog.Format(msgs.locale, "fileStepContrast", nil)
+}
+
+// FileStepGap says "收尾檢查：照標點與用字差距微調"
+// in the language the app shows.
+func FileStepGap() string {
+	return Catalog.Say("fileStepGap", nil)
+}
+
+// FileStepGap says "收尾檢查：照標點與用字差距微調"
+// in the language of msgs.
+func (msgs Messages) FileStepGap() string {
+	return Catalog.Format(msgs.locale, "fileStepGap", nil)
+}
+
+// FileStepHypos says "第 2／5 步：提出說話習慣的假設"
+// in the language the app shows.
+func FileStepHypos() string {
+	return Catalog.Say("fileStepHypos", nil)
+}
+
+// FileStepHypos says "第 2／5 步：提出說話習慣的假設"
+// in the language of msgs.
+func (msgs Messages) FileStepHypos() string {
+	return Catalog.Format(msgs.locale, "fileStepHypos", nil)
+}
+
+// FileStepPick says "第 5／5 步：重考並挑選分數最高的版本"
+// in the language the app shows.
+func FileStepPick() string {
+	return Catalog.Say("fileStepPick", nil)
+}
+
+// FileStepPick says "第 5／5 步：重考並挑選分數最高的版本"
+// in the language of msgs.
+func (msgs Messages) FileStepPick() string {
+	return Catalog.Format(msgs.locale, "fileStepPick", nil)
+}
+
+// FileStepTestHypos says "第 3／5 步：用驗證對話測試哪些假設有幫助"
+// in the language the app shows.
+func FileStepTestHypos() string {
+	return Catalog.Say("fileStepTestHypos", nil)
+}
+
+// FileStepTestHypos says "第 3／5 步：用驗證對話測試哪些假設有幫助"
+// in the language of msgs.
+func (msgs Messages) FileStepTestHypos() string {
+	return Catalog.Format(msgs.locale, "fileStepTestHypos", nil)
 }
 
 // FileSub says "SKILL.md，可以直接在這裡改"
@@ -9408,18 +9588,6 @@ func (msgs Messages) JourneyReplyEvenWhat() string {
 	return Catalog.Format(msgs.locale, "journeyReplyEvenWhat", nil)
 }
 
-// JourneyReplyRest says "{n, plural, other {另外 # 個人接話很平均，沒有特別常接誰}}"
-// in the language the app shows.
-func JourneyReplyRest(n int) string {
-	return Catalog.Say("journeyReplyRest", map[string]any{"n": n})
-}
-
-// JourneyReplyRest says "{n, plural, other {另外 # 個人接話很平均，沒有特別常接誰}}"
-// in the language of msgs.
-func (msgs Messages) JourneyReplyRest(n int) string {
-	return Catalog.Format(msgs.locale, "journeyReplyRest", map[string]any{"n": n})
-}
-
 // JourneyReplyLinked says "有按「回覆」的照回覆的對象算；沒按的，別人說完 5 分鐘內換這個人開口算接話，是推測"
 // in the language the app shows.
 func JourneyReplyLinked() string {
@@ -9430,6 +9598,18 @@ func JourneyReplyLinked() string {
 // in the language of msgs.
 func (msgs Messages) JourneyReplyLinked() string {
 	return Catalog.Format(msgs.locale, "journeyReplyLinked", nil)
+}
+
+// JourneyReplyRest says "{n, plural, other {另外 # 個人接話很平均，沒有特別常接誰}}"
+// in the language the app shows.
+func JourneyReplyRest(n int) string {
+	return Catalog.Say("journeyReplyRest", map[string]any{"n": n})
+}
+
+// JourneyReplyRest says "{n, plural, other {另外 # 個人接話很平均，沒有特別常接誰}}"
+// in the language of msgs.
+func (msgs Messages) JourneyReplyRest(n int) string {
+	return Catalog.Format(msgs.locale, "journeyReplyRest", map[string]any{"n": n})
 }
 
 // JourneyReplySub says "別人說完 5 分鐘內換這個人開口，算接一次話，連傳好幾則也只算一次"
@@ -14028,13 +14208,13 @@ func (msgs Messages) PeopleSaveFailed(err string) string {
 	return Catalog.Format(msgs.locale, "peopleSaveFailed", map[string]any{"err": err})
 }
 
-// PeopleSearchNone says "沒有找到。有名字、電話或敏感內容的對話不會出現在這裡。"
+// PeopleSearchNone says "沒有找到。有電話、網址、地址這類聯絡方式的對話不會出現在這裡。"
 // in the language the app shows.
 func PeopleSearchNone() string {
 	return Catalog.Say("peopleSearchNone", nil)
 }
 
-// PeopleSearchNone says "沒有找到。有名字、電話或敏感內容的對話不會出現在這裡。"
+// PeopleSearchNone says "沒有找到。有電話、網址、地址這類聯絡方式的對話不會出現在這裡。"
 // in the language of msgs.
 func (msgs Messages) PeopleSearchNone() string {
 	return Catalog.Format(msgs.locale, "peopleSearchNone", nil)
@@ -14736,13 +14916,13 @@ func (msgs Messages) PlaceThreadsHint() string {
 	return Catalog.Format(msgs.locale, "placeThreadsHint", nil)
 }
 
-// PrivacyAuto says "名字、電話、連結和敏感話題已經自動避開。每段對話的對象和日期只有你看得到。"
+// PrivacyAuto says "電話、網址、地址這類聯絡方式已經自動避開。每段對話的對象和日期只有你看得到。"
 // in the language the app shows.
 func PrivacyAuto() string {
 	return Catalog.Say("privacyAuto", nil)
 }
 
-// PrivacyAuto says "名字、電話、連結和敏感話題已經自動避開。每段對話的對象和日期只有你看得到。"
+// PrivacyAuto says "電話、網址、地址這類聯絡方式已經自動避開。每段對話的對象和日期只有你看得到。"
 // in the language of msgs.
 func (msgs Messages) PrivacyAuto() string {
 	return Catalog.Format(msgs.locale, "privacyAuto", nil)
@@ -14952,6 +15132,42 @@ func (msgs Messages) QuizBegin() string {
 	return Catalog.Format(msgs.locale, "quizBegin", nil)
 }
 
+// QuizByFriend says "朋友"
+// in the language the app shows.
+func QuizByFriend() string {
+	return Catalog.Say("quizByFriend", nil)
+}
+
+// QuizByFriend says "朋友"
+// in the language of msgs.
+func (msgs Messages) QuizByFriend() string {
+	return Catalog.Format(msgs.locale, "quizByFriend", nil)
+}
+
+// QuizByLabel says "誰來作答"
+// in the language the app shows.
+func QuizByLabel() string {
+	return Catalog.Say("quizByLabel", nil)
+}
+
+// QuizByLabel says "誰來作答"
+// in the language of msgs.
+func (msgs Messages) QuizByLabel() string {
+	return Catalog.Format(msgs.locale, "quizByLabel", nil)
+}
+
+// QuizByMe says "我自己"
+// in the language the app shows.
+func QuizByMe() string {
+	return Catalog.Say("quizByMe", nil)
+}
+
+// QuizByMe says "我自己"
+// in the language of msgs.
+func (msgs Messages) QuizByMe() string {
+	return Catalog.Format(msgs.locale, "quizByMe", nil)
+}
+
 // QuizCanYou says "你分得出哪句是自己嗎？"
 // in the language the app shows.
 func QuizCanYou() string {
@@ -15024,6 +15240,18 @@ func (msgs Messages) QuizEasy() string {
 	return Catalog.Format(msgs.locale, "quizEasy", nil)
 }
 
+// QuizEasyFriend says "朋友一眼就認得出來，它還不夠像。去跟它聊天，把不像的地方改掉，再重新做一次。"
+// in the language the app shows.
+func QuizEasyFriend() string {
+	return Catalog.Say("quizEasyFriend", nil)
+}
+
+// QuizEasyFriend says "朋友一眼就認得出來，它還不夠像。去跟它聊天，把不像的地方改掉，再重新做一次。"
+// in the language of msgs.
+func (msgs Messages) QuizEasyFriend() string {
+	return Catalog.Format(msgs.locale, "quizEasyFriend", nil)
+}
+
 // QuizFew says "題數太少，還看不準。多猜幾題比較可靠。"
 // in the language the app shows.
 func QuizFew() string {
@@ -15046,6 +15274,18 @@ func QuizFooled() string {
 // in the language of msgs.
 func (msgs Messages) QuizFooled() string {
 	return Catalog.Format(msgs.locale, "quizFooled", nil)
+}
+
+// QuizFriendTip says "讓沒看過這段對話的朋友來猜，結果更準。"
+// in the language the app shows.
+func QuizFriendTip() string {
+	return Catalog.Say("quizFriendTip", nil)
+}
+
+// QuizFriendTip says "讓沒看過這段對話的朋友來猜，結果更準。"
+// in the language of msgs.
+func (msgs Messages) QuizFriendTip() string {
+	return Catalog.Format(msgs.locale, "quizFriendTip", nil)
 }
 
 // QuizFull says "看當時完整對話"
@@ -15276,6 +15516,18 @@ func (msgs Messages) QuizNo(b int, batch string, i string, total string) string 
 	return Catalog.Format(msgs.locale, "quizNo", map[string]any{"b": b, "batch": batch, "i": i, "total": total})
 }
 
+// QuizNotDoneCount says "{n, plural, other {已答 {text} 題}}"
+// in the language the app shows.
+func QuizNotDoneCount(n int, text string) string {
+	return Catalog.Say("quizNotDoneCount", map[string]any{"n": n, "text": text})
+}
+
+// QuizNotDoneCount says "{n, plural, other {已答 {text} 題}}"
+// in the language of msgs.
+func (msgs Messages) QuizNotDoneCount(n int, text string) string {
+	return Catalog.Format(msgs.locale, "quizNotDoneCount", map[string]any{"n": n, "text": text})
+}
+
 // QuizPick says "{side, select, left {選左邊：{text}} other {選右邊：{text}}}"
 // in the language the app shows.
 func QuizPick(side string, text string) string {
@@ -15336,6 +15588,30 @@ func (msgs Messages) QuizScore(n int, total string, fooled string) string {
 	return Catalog.Format(msgs.locale, "quizScore", map[string]any{"n": n, "total": total, "fooled": fooled})
 }
 
+// QuizScoreBy says "{by, select, friend {朋友作答} other {我自己作答}}"
+// in the language the app shows.
+func QuizScoreBy(by string) string {
+	return Catalog.Say("quizScoreBy", map[string]any{"by": by})
+}
+
+// QuizScoreBy says "{by, select, friend {朋友作答} other {我自己作答}}"
+// in the language of msgs.
+func (msgs Messages) QuizScoreBy(by string) string {
+	return Catalog.Format(msgs.locale, "quizScoreBy", map[string]any{"by": by})
+}
+
+// QuizScoreFriend says "{n, plural, other {{total} 題裡，AI 騙到朋友 {fooled} 題}}"
+// in the language the app shows.
+func QuizScoreFriend(n int, total string, fooled string) string {
+	return Catalog.Say("quizScoreFriend", map[string]any{"n": n, "total": total, "fooled": fooled})
+}
+
+// QuizScoreFriend says "{n, plural, other {{total} 題裡，AI 騙到朋友 {fooled} 題}}"
+// in the language of msgs.
+func (msgs Messages) QuizScoreFriend(n int, total string, fooled string) string {
+	return Catalog.Format(msgs.locale, "quizScoreFriend", map[string]any{"n": n, "total": total, "fooled": fooled})
+}
+
 // QuizSeeChat says "看跟 {name} 的完整對話"
 // in the language the app shows.
 func QuizSeeChat(name string) string {
@@ -15346,6 +15622,18 @@ func QuizSeeChat(name string) string {
 // in the language of msgs.
 func (msgs Messages) QuizSeeChat(name string) string {
 	return Catalog.Format(msgs.locale, "quizSeeChat", map[string]any{"name": name})
+}
+
+// QuizSelfNote says "只供參考，因為你記得自己說過什麼"
+// in the language the app shows.
+func QuizSelfNote() string {
+	return Catalog.Say("quizSelfNote", nil)
+}
+
+// QuizSelfNote says "只供參考，因為你記得自己說過什麼"
+// in the language of msgs.
+func (msgs Messages) QuizSelfNote() string {
+	return Catalog.Format(msgs.locale, "quizSelfNote", nil)
 }
 
 // QuizSkip says "跳過"
@@ -15384,6 +15672,18 @@ func (msgs Messages) QuizSkippedAll() string {
 	return Catalog.Format(msgs.locale, "quizSkippedAll", nil)
 }
 
+// QuizSkippedAllFriend says "朋友跳過了所有題目"
+// in the language the app shows.
+func QuizSkippedAllFriend() string {
+	return Catalog.Say("quizSkippedAllFriend", nil)
+}
+
+// QuizSkippedAllFriend says "朋友跳過了所有題目"
+// in the language of msgs.
+func (msgs Messages) QuizSkippedAllFriend() string {
+	return Catalog.Format(msgs.locale, "quizSkippedAllFriend", nil)
+}
+
 // QuizSomewhat says "有點像了。去跟它聊天，把不像的地方改掉，會更準。"
 // in the language the app shows.
 func QuizSomewhat() string {
@@ -15406,6 +15706,30 @@ func QuizSpotted() string {
 // in the language of msgs.
 func (msgs Messages) QuizSpotted() string {
 	return Catalog.Format(msgs.locale, "quizSpotted", nil)
+}
+
+// QuizSwitchFriend says "換朋友來猜"
+// in the language the app shows.
+func QuizSwitchFriend() string {
+	return Catalog.Say("quizSwitchFriend", nil)
+}
+
+// QuizSwitchFriend says "換朋友來猜"
+// in the language of msgs.
+func (msgs Messages) QuizSwitchFriend() string {
+	return Catalog.Format(msgs.locale, "quizSwitchFriend", nil)
+}
+
+// QuizSwitchMe says "我自己也猜"
+// in the language the app shows.
+func QuizSwitchMe() string {
+	return Catalog.Say("quizSwitchMe", nil)
+}
+
+// QuizSwitchMe says "我自己也猜"
+// in the language of msgs.
+func (msgs Messages) QuizSwitchMe() string {
+	return Catalog.Format(msgs.locale, "quizSwitchMe", nil)
 }
 
 // QuizThisVersion says "這一版"
@@ -15514,6 +15838,30 @@ func QuizTrendSubBatch(batch string) string {
 // in the language of msgs.
 func (msgs Messages) QuizTrendSubBatch(batch string) string {
 	return Catalog.Format(msgs.locale, "quizTrendSubBatch", map[string]any{"batch": batch})
+}
+
+// QuizTrendSubFriend says "只看朋友的作答結果。越接近 50% 代表越分不出來，跟亂猜一樣"
+// in the language the app shows.
+func QuizTrendSubFriend() string {
+	return Catalog.Say("quizTrendSubFriend", nil)
+}
+
+// QuizTrendSubFriend says "只看朋友的作答結果。越接近 50% 代表越分不出來，跟亂猜一樣"
+// in the language of msgs.
+func (msgs Messages) QuizTrendSubFriend() string {
+	return Catalog.Format(msgs.locale, "quizTrendSubFriend", nil)
+}
+
+// QuizTrendSubFriendBatch says "只比第 {batch} 批題目（朋友作答）。越接近 50% 代表越分不出來，跟亂猜一樣"
+// in the language the app shows.
+func QuizTrendSubFriendBatch(batch string) string {
+	return Catalog.Say("quizTrendSubFriendBatch", map[string]any{"batch": batch})
+}
+
+// QuizTrendSubFriendBatch says "只比第 {batch} 批題目（朋友作答）。越接近 50% 代表越分不出來，跟亂猜一樣"
+// in the language of msgs.
+func (msgs Messages) QuizTrendSubFriendBatch(batch string) string {
+	return Catalog.Format(msgs.locale, "quizTrendSubFriendBatch", map[string]any{"batch": batch})
 }
 
 // QuizTrendWhat says "每一版騙到你的比例"
@@ -19380,6 +19728,30 @@ func (msgs Messages) SettingsCreditFull() string {
 	return Catalog.Format(msgs.locale, "settingsCreditFull", nil)
 }
 
+// SettingsCritique says "聊天時請 AI 批改重寫"
+// in the language the app shows.
+func SettingsCritique() string {
+	return Catalog.Say("settingsCritique", nil)
+}
+
+// SettingsCritique says "聊天時請 AI 批改重寫"
+// in the language of msgs.
+func (msgs Messages) SettingsCritique() string {
+	return Catalog.Format(msgs.locale, "settingsCritique", nil)
+}
+
+// SettingsCritiqueSub says "每句回覆寫完，會拿挑出的原話當標準請 AI 挑出不像的地方再重寫，最多 2 …"
+// in the language the app shows.
+func SettingsCritiqueSub() string {
+	return Catalog.Say("settingsCritiqueSub", nil)
+}
+
+// SettingsCritiqueSub says "每句回覆寫完，會拿挑出的原話當標準請 AI 挑出不像的地方再重寫，最多 2 …"
+// in the language of msgs.
+func (msgs Messages) SettingsCritiqueSub() string {
+	return Catalog.Format(msgs.locale, "settingsCritiqueSub", nil)
+}
+
 // SettingsDaily says "每天會自動看一次有沒有新版。更新前會先問你。"
 // in the language the app shows.
 func SettingsDaily() string {
@@ -19596,13 +19968,13 @@ func (msgs Messages) SettingsRecall() string {
 	return Catalog.Format(msgs.locale, "settingsRecall", nil)
 }
 
-// SettingsRecallSub says "每傳一句，就從你所有的對話裡找出 5 段最像的，一起送給 AI …"
+// SettingsRecallSub says "每傳一句，就從你所有的對話裡找出 5 段最像的，再混入約 10 …"
 // in the language the app shows.
 func SettingsRecallSub() string {
 	return Catalog.Say("settingsRecallSub", nil)
 }
 
-// SettingsRecallSub says "每傳一句，就從你所有的對話裡找出 5 段最像的，一起送給 AI …"
+// SettingsRecallSub says "每傳一句，就從你所有的對話裡找出 5 段最像的，再混入約 10 …"
 // in the language of msgs.
 func (msgs Messages) SettingsRecallSub() string {
 	return Catalog.Format(msgs.locale, "settingsRecallSub", nil)
@@ -21876,6 +22248,18 @@ func (msgs Messages) TopicFewMine(n string) string {
 	return Catalog.Format(msgs.locale, "topicFewMine", map[string]any{"n": n})
 }
 
+// TopicLinked says "有按「回覆」的照回覆算"
+// in the language the app shows.
+func TopicLinked() string {
+	return Catalog.Say("topicLinked", nil)
+}
+
+// TopicLinked says "有按「回覆」的照回覆算"
+// in the language of msgs.
+func (msgs Messages) TopicLinked() string {
+	return Catalog.Format(msgs.locale, "topicLinked", nil)
+}
+
 // TopicNoReply says "你開的話題都沒有人接"
 // in the language the app shows.
 func TopicNoReply() string {
@@ -21898,18 +22282,6 @@ func TopicNobody() string {
 // in the language of msgs.
 func (msgs Messages) TopicNobody() string {
 	return Catalog.Format(msgs.locale, "topicNobody", nil)
-}
-
-// TopicLinked says "有按「回覆」的照回覆算"
-// in the language the app shows.
-func TopicLinked() string {
-	return Catalog.Say("topicLinked", nil)
-}
-
-// TopicLinked says "有按「回覆」的照回覆算"
-// in the language of msgs.
-func (msgs Messages) TopicLinked() string {
-	return Catalog.Format(msgs.locale, "topicLinked", nil)
 }
 
 // TopicNone says "{where, select, server {這段時間你在這個伺服器沒有開過話題} channel {…"

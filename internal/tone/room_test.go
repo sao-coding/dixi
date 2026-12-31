@@ -214,7 +214,7 @@ func TestGroupPrompt(t *testing.T) {
 		t.Errorf("%d 段裡有 %d 段群組", len(r.Examples), n)
 	}
 	s := voice.SkillPrompt(b)
-	if strings.Count(s, "，在群組裡") != n || !strings.Contains(s, "- 在群組裡（") || !strings.Contains(s, "（一對一 ") || !strings.Contains(s, "\n甲：") || !strings.Contains(s, "\n乙：") {
+	if strings.Count(s, "，在群組裡") != n || !strings.Contains(s, "- 在群組裡（") || !strings.Contains(s, "，一對一 ") || !strings.Contains(s, "\n甲：") || !strings.Contains(s, "\n乙：") {
 		t.Error("沒有告訴 AI 哪些是群組")
 	}
 	var rooms []tone.Pair

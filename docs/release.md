@@ -26,7 +26,7 @@ Dixi 是免安裝版：Windows 發 zip，Linux 發 tar.gz，解開後直接執�
    - `dixi-<版本>-linux-amd64-portable.tar.gz`
    - 各自的 `SHA256SUMS-*.txt`
 
-   壓縮檔裡是 `Dixi/` 資料夾：主程式、`dixi-cli`、授權檔和三份 README。
+   壓縮檔裡是 `Dixi/` 資料夾：主程式、`dixi-cli`、`dixi-voice-bin/`（匯出資料夾附帶的小程式）、授權檔和三份 README。
 4. 兩個平台都上傳成功後自動發布。任一平台失敗就停在草稿，可以在 Actions 重跑失敗的工作，成功後會接著發布。
 
 ## 自動更新（還沒開）

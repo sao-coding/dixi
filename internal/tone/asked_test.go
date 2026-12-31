@@ -9,14 +9,14 @@ import (
 // 出過題的對話，就算重新匯入後切到給 AI 學的那一邊，或使用者自己加進來，也不能當範例。
 func TestAskedNeverExample(t *testing.T) {
 	lib := both(t)
-	train, _, _, _ := tone.Pairs(lib, tone.Options{})
+	train := tone.Pairs(lib, tone.Options{}).Train
 	r, err := tone.Analyze(lib, tone.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	used := r.Examples[0].ID
 	o := tone.Options{Asked: []string{used}, Pins: []string{used}, Examples: []string{used}}
-	after, _, _, _ := tone.Pairs(lib, o)
+	after := tone.Pairs(lib, o).Train
 	if len(after) >= len(train) {
 		t.Errorf("給 AI 學的沒有變少：%d %d", len(train), len(after))
 	}

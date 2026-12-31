@@ -21,30 +21,43 @@ import (
 )
 
 type Guess struct {
-	Right bool `json:"right"`
+	Right bool   `json:"right"`
+	By    string `json:"by,omitempty"` // me 或 friend；空的是舊資料，算「我自己」
+}
+
+// Who 是這題是誰作答的，舊資料一律算我自己。
+func (g Guess) Who() string {
+	if g.By == ByFriend {
+		return ByFriend
+	}
+	return ByMe
 }
 
 // State 是一個人的語氣做到哪裡：你自己一份，模仿的每個人各一份。
 type State struct {
-	Target     string              `json:"target,omitempty"` // 模仿誰，空的是自己
-	Name       string              `json:"name,omitempty"`   // 那個人的名字
-	Paths      []string            `json:"paths"`
-	Me         map[string]string   `json:"me"` // 舊版存在這裡，現在在設定裡
-	Result     *tone.Result        `json:"result"`
-	Masks      []chat.Mask         `json:"masks"`
-	SkipPairs  map[string]bool     `json:"skipPairs"`
-	SkipPeople map[string]bool     `json:"skipPeople"`
-	SkipWords  map[string]bool     `json:"skipWords"`
-	StillUse   habitKeys           `json:"stillUse,omitempty"` // 系統說已經不用、使用者說還會用的習慣
-	Pins       []string            `json:"pins"`               // 使用者自己加進來的對話
-	Skill      string              `json:"skill"`
-	Fixes      []voice.Fix         `json:"fixes"`
-	Answers    map[string][]string `json:"answers"`
-	Guesses    map[string]Guess    `json:"guesses"`
-	Versions   []Version           `json:"versions"` // 由舊到新
-	Now        int64               `json:"now"`      // 現在用的是哪一版（Version.T）
+	Target        string              `json:"target,omitempty"` // 模仿誰，空的是自己
+	Name          string              `json:"name,omitempty"`   // 那個人的名字
+	Paths         []string            `json:"paths"`
+	Me            map[string]string   `json:"me"` // 舊版存在這裡，現在在設定裡
+	Result        *tone.Result        `json:"result"`
+	Masks         []chat.Mask         `json:"masks"`
+	SkipPairs     map[string]bool     `json:"skipPairs"`
+	SkipPeople    map[string]bool     `json:"skipPeople"`
+	SkipWords     map[string]bool     `json:"skipWords"`
+	StillUse      habitKeys           `json:"stillUse,omitempty"` // 系統說已經不用、使用者說還會用的習慣
+	Pins          []string            `json:"pins"`               // 使用者自己加進來的對話
+	Skill         string              `json:"skill"`
+	Fixes         []voice.Fix         `json:"fixes"`
+	Answers       map[string][]string `json:"answers"`
+	Guesses       map[string]Guess    `json:"guesses"`
+	FriendGuesses map[string]Guess    `json:"friendGuesses,omitempty"` // 朋友作答的分數，跟自己分開記
+	Versions      []Version           `json:"versions"`                // 由舊到新
+	Now           int64               `json:"now"`                     // 現在用的是哪一版（Version.T）
 
-	Caught []tone.AIWord `json:"caught,omitempty"` // 考試抓到的 AI 腔，見 Catch
+	Caught   []tone.AIWord `json:"caught,omitempty"`   // 考試抓到的 AI 腔，見 Catch
+	Cards    []voice.Card  `json:"cards,omitempty"`    // 第 3 層：從驗證往來挑出的錯誤示範卡（10 到 20 張）
+	Contrast string        `json:"contrast,omitempty"` // 第 3 層：對比筆記（別人會這樣，你不會，不含朋友原話）
+	Hypos    []string      `json:"hypos,omitempty"`    // 第 3 層：驗證過分數有變好的行為假設
 
 	Batch int      `json:"batch,omitempty"` // 現在是第幾批題目，0 是第 1 批，見 quiz.go
 	Asked []string `json:"asked,omitempty"` // 出過的題目，換一批時避開，也永遠不當範例
@@ -83,19 +96,22 @@ func (m *habitKeys) UnmarshalJSON(b []byte) error {
 
 // Version 是做過的一版成品，記得當時用了什麼、量出來多像。
 type Version struct {
-	T        int64               `json:"t"`
-	Why      string              `json:"why"`
-	Model    string              `json:"model,omitempty"`
-	Skill    string              `json:"skill"`
-	Answers  map[string][]string `json:"answers,omitempty"`
-	Guesses  map[string]Guess    `json:"guesses,omitempty"`
-	Examples []string            `json:"examples,omitempty"` // 用了哪些對話
-	Until    int64               `json:"until,omitempty"`    // 用到哪一天為止的紀錄
-	Usable   int                 `json:"usable,omitempty"`
-	Off      float64             `json:"off"` // 跟本人差多少，越小越像；-1 是還沒量
-	N        int                 `json:"n"`   // 猜了幾題、騙到幾題
-	Fooled   int                 `json:"fooled"`
-	Of       string              `json:"of,omitempty"` // 合併帳號時從哪一份帶過來的
+	T             int64               `json:"t"`
+	Why           string              `json:"why"`
+	Model         string              `json:"model,omitempty"`
+	Skill         string              `json:"skill"`
+	Answers       map[string][]string `json:"answers,omitempty"`
+	Guesses       map[string]Guess    `json:"guesses,omitempty"`
+	FriendGuesses map[string]Guess    `json:"friendGuesses,omitempty"`
+	Examples      []string            `json:"examples,omitempty"` // 用了哪些對話
+	Until         int64               `json:"until,omitempty"`    // 用到哪一天為止的紀錄
+	Usable        int                 `json:"usable,omitempty"`
+	Off           float64             `json:"off"` // 跟本人差多少，越小越像；-1 是還沒量
+	N             int                 `json:"n"`   // 自己猜了幾題、騙到幾題（舊資料算自己）
+	Fooled        int                 `json:"fooled"`
+	FriendN       int                 `json:"friendN,omitempty"` // 朋友猜了幾題、騙到幾題
+	FriendFooled  int                 `json:"friendFooled,omitempty"`
+	Of            string              `json:"of,omitempty"` // 合併帳號時從哪一份帶過來的
 	// 上面的答案和分數是第幾批題目的；更早幾批的收在 Past
 	Batch int     `json:"batch,omitempty"`
 	Past  []Round `json:"past,omitempty"`
@@ -211,6 +227,18 @@ func (s *State) TopAIWords() []tone.AIWord {
 	return ws[:min(len(ws), tone.MaxAvoid)]
 }
 
+// AvoidWords 回傳目前列在「幾乎不用」裡的 AI 腔詞清單，給 Tidy 收尾用。
+func (s *State) AvoidWords() []string {
+	ws := s.TopAIWords()
+	out := make([]string, 0, len(ws))
+	for _, w := range ws {
+		if w.Word != "" {
+			out = append(out, w.Word)
+		}
+	}
+	return out
+}
+
 // SaidByAI 是清單裡 AI 考試時真的用過、而且這次還在用或檔案已經寫了的。畫面上只列這些。
 func (s *State) SaidByAI() (out []string) {
 	section := AvoidSection(s.Skill)
@@ -253,6 +281,7 @@ func (s *State) Brief() voice.Brief {
 		b.Profile.Avoid = append(b.Profile.Avoid, tone.Phrase{Word: w.Word, Me: w.Me, Others: w.Others})
 	}
 	b.Writing = s.Writing()
+	b.Contrast, b.Hypos, b.Cards = s.Contrast, s.Hypos, s.Cards
 	return b
 }
 
@@ -311,11 +340,12 @@ func (s *State) sync() {
 	s.Versions = slices.Clone(s.Versions)
 	for i := range s.Versions {
 		if v := &s.Versions[i]; v.T == s.Now {
-			v.Skill, v.Answers, v.Guesses = s.Skill, s.Answers, s.Guesses
+			v.Skill, v.Answers, v.Guesses, v.FriendGuesses = s.Skill, s.Answers, s.Guesses, s.FriendGuesses
 			if v.BatchNo() != s.BatchNo() { // 這一版考的是別批，分數不要用現在的題目重算
 				continue
 			}
 			v.N, v.Fooled = s.Tally()
+			v.FriendN, v.FriendFooled = s.TallyBy(ByFriend)
 			if v.Off = -1; len(s.Quiz()) > 0 {
 				v.Off = tone.Distance(s.Gaps())
 			}
@@ -327,7 +357,7 @@ func (s *State) sync() {
 func (s *State) first() {
 	if s.Now == 0 && s.Skill != "" {
 		s.Now = 1
-		s.Versions = append(slices.Clone(s.Versions), Version{T: 1, Why: "之前做的", Skill: s.Skill, Answers: s.Answers, Guesses: s.Guesses, Off: -1, Batch: s.Batch})
+		s.Versions = append(slices.Clone(s.Versions), Version{T: 1, Why: "之前做的", Skill: s.Skill, Answers: s.Answers, Guesses: s.Guesses, FriendGuesses: s.FriendGuesses, Off: -1, Batch: s.Batch})
 	}
 }
 
@@ -346,7 +376,7 @@ func (s *State) Adopt(skill, why, model string, answers map[string][]string) {
 			v.Until = max(v.Until, x.To)
 		}
 	}
-	s.Skill, s.Answers, s.Guesses, s.Now = skill, answers, nil, v.T
+	s.Skill, s.Answers, s.Guesses, s.FriendGuesses, s.Now = skill, answers, nil, nil, v.T
 	s.Versions = append(s.Versions, v)
 	over := -keepVersions
 	for _, x := range s.Versions {
@@ -374,7 +404,7 @@ func (s *State) Restore(t int64) error {
 	s.Versions = slices.Clone(s.Versions)
 	s.Versions[i].move(s.BatchNo()) // 換回來的那一版，在現在這批題目上還沒考過
 	v := s.Versions[i]
-	s.Skill, s.Answers, s.Guesses, s.Now = v.Skill, v.Answers, v.Guesses, v.T
+	s.Skill, s.Answers, s.Guesses, s.FriendGuesses, s.Now = v.Skill, v.Answers, v.Guesses, v.FriendGuesses, v.T
 	return nil
 }
 
@@ -394,6 +424,7 @@ type Settings struct {
 	File          string   `json:"file"`                 // 成品的 name
 	NoCheck       bool     `json:"noCheck"`              // 做完不要自動檢查
 	Recall        bool     `json:"recall"`               // 聊天時附上類似的過去回覆
+	Critique      bool     `json:"critique,omitempty"`   // 聊天時請 AI 批改重寫，最多 2 輪
 	Apart         []string `json:"apart"`                // 使用者說不是同一個人的
 	Auto          []string `json:"auto"`                 // 加密前後同名，自動合併的
 	Maybe         []string `json:"maybe,omitempty"`      // 從 dixi-chat 或 ChatLab 來的，可能跟本來就有的是同一個聊天

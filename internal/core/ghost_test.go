@@ -97,12 +97,32 @@ func TestWriting(t *testing.T) {
 				}
 			}
 			sent, _ := os.ReadFile(log)
-			for _, no := range []string{tonetest.TellerSaid, tonetest.TellerSick, tonetest.TellerPlace} {
+			if strings.Contains(string(sent), "這次最多 ") || strings.Contains(string(sent), "这次最多 ") {
+				t.Error("代筆不該加上聊天條數／字數上限")
+			}
+			for _, no := range []string{tonetest.TellerSaid, tonetest.TellerPlace} {
 				if strings.Contains(string(sent), no) {
 					t.Errorf("送出了不該送的：%s", no)
 				}
 			}
 		})
+	}
+}
+
+// 代筆會跑 Tidy(chat=false)：不切行、不刪句尾句號，但會清掉外層引號與避開清單上的 AI 腔。
+func TestPolishTidiesProse(t *testing.T) {
+	c, s, _ := teller(t, "agy")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	first := "「好的，昨天去了 2 小時.\n\n回程覺得不錯呢～\n參考 https://example.com/a」"
+	s.Caught = []tone.AIWord{{Word: "好的", Hits: 3}, {Word: "呢", Hits: 3}, {Word: "～", Hits: 3}}
+	d, _ := c.Polish(ctx, s, first, core.Job{Place: tone.PlaceOf("fb")}, nil)
+	want := "昨天去了 2 小時。\n\n回程覺得不錯\n參考 https://example.com/a"
+	if d.Text != want {
+		t.Errorf("文章收尾不符：\n得到：%q\n預期：%q", d.Text, want)
+	}
+	if d.First != first {
+		t.Errorf("First 不該被改掉：%q", d.First)
 	}
 }
 

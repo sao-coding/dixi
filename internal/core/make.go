@@ -133,7 +133,7 @@ func (c *Core) Better(ctx context.Context, s *State, skill string, ans map[strin
 
 // ---------- 匯出 ----------
 
-// ExportTraining 寫出微調用的資料集：train.jsonl 給模型學，eval.jsonl 是沒學過的，用來檢查。
+// ExportTraining 寫出微調用的資料集：train.jsonl 給模型學，eval.jsonl 是驗證用的（不給模型學，也不碰考試那份）。
 func (c *Core) ExportTraining(s *State, dir string) (train, eval int, err error) {
 	c.data.Lock()
 	defer c.data.Unlock()
@@ -143,12 +143,12 @@ func (c *Core) ExportTraining(s *State, dir string) (train, eval int, err error)
 	for _, x := range []struct {
 		name  string
 		pairs []tone.Pair
-	}{{"train.jsonl", c.pool.train}, {"eval.jsonl", c.pool.test}} {
+	}{{"train.jsonl", c.pool.train}, {"eval.jsonl", c.pool.valid}} {
 		if err := toFile(filepath.Join(dir, x.name), func(w io.Writer) error { return voice.WriteTraining(w, x.pairs, s.Masks) }); err != nil {
 			return 0, 0, err
 		}
 	}
-	return len(c.pool.train), len(c.pool.test), nil
+	return len(c.pool.train), len(c.pool.valid), nil
 }
 
 // ExportSkill 寫出 SKILL.md 和純文字的 system-prompt.md。

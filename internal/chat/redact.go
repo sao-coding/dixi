@@ -191,12 +191,17 @@ func (n *Names) In(s string) bool {
 	return false
 }
 
-func (n *Names) Private(s string) bool {
+// Contact 回報 s 裡有沒有聯絡方式（網址、email、@帳號、長數字、門牌）。
+func Contact(s string) bool {
 	// 上面那幾條都一定要有這些字才可能符合，大部分的訊息就不用跑正規表示式
 	maybe := strings.ContainsFunc(s, func(r rune) bool {
 		return r >= '0' && r <= '9' || r == '@' || r == ':' || r == '.' || r >= '０' && r <= '９' || r == '路' || r == '街'
 	})
-	return maybe && anyMatch(piiRE, s) || strings.ContainsAny(s, SensitiveFirst) && SensitiveRE.MatchString(s) || n.In(s)
+	return maybe && anyMatch(piiRE, s)
+}
+
+func (n *Names) Private(s string) bool {
+	return Contact(s) || strings.ContainsAny(s, SensitiveFirst) && SensitiveRE.MatchString(s) || n.In(s)
 }
 
 // Mask 把使用者指定的字換成代號，長的先換。

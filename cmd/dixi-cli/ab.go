@@ -43,7 +43,7 @@ func (c *cli) ab() error {
 	model := c.Settings().ChatterModel()
 	if !c.yes {
 		p := c.Settings().Provider()
-		c.note("會把 %d 題考題和兩份檔案經過 %s 送給 %s 的模型（%s），兩份各考 %d 輪，一共送 %d 次。人名、電話、網址已經換成代號。", n, p.Name(), p.Maker(), model, rounds, rounds*2)
+		c.note("會把 %d 題考題和兩份檔案經過 %s 送給 %s 的模型（%s），兩份各考 %d 輪，一共送 %d 次。電話、網址這類聯絡方式已經避開。", n, p.Name(), p.Maker(), model, rounds, rounds*2)
 		if w := s.Suspects(); len(w) > 0 {
 			c.note("這些可能是漏掉的名字，要遮的話到桌面程式裡遮：%s", strings.Join(w, "、"))
 		}

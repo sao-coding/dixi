@@ -1041,7 +1041,7 @@ func (c *cli) send(s *core.State, n int) error {
 	if k := len(s.Writing().Tellings); k > 0 && c.skill == "" && n == len(s.Examples()) { // 考試只送題目
 		long = fmt.Sprintf("、%d 段你自己講一件事的話", k)
 	}
-	c.note("會把 %d 段對話%s經過 %s 送給 %s 的模型。人名、電話、網址已經換成代號。", n, long, p.Name(), p.Maker())
+	c.note("會把 %d 段對話%s經過 %s 送給 %s 的模型。電話、網址這類聯絡方式已經避開。", n, long, p.Name(), p.Maker())
 	if w := s.Suspects(); len(w) > 0 {
 		c.note("這些可能是漏掉的名字，要遮的話到桌面程式裡遮：%s", strings.Join(w, "、"))
 	}

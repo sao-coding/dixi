@@ -79,8 +79,25 @@ func (a *App) Stop() {
 	}
 }
 
-// Improve 在背景拿 AI 的答案跟本人比，不像就改一版再考一次。真的比較像才換上去。
-// 使用者開始猜題、改檔案或重做時就停手。
+func tuneStepText(step string) string {
+	switch step {
+	case core.StepContrast:
+		return locales.FileStepContrast()
+	case core.StepHypos:
+		return locales.FileStepHypos()
+	case core.StepTestHypos:
+		return locales.FileStepTestHypos()
+	case core.StepCards:
+		return locales.FileStepCards()
+	case core.StepPick:
+		return locales.FileStepPick()
+	default:
+		return locales.FileStepGap()
+	}
+}
+
+// Improve 在背景跑第 3 層建檔（對比筆記、假設驗證、錯誤卡與挑版本），再拿 AI 的答案跟本人比，不像就改一版再考一次。
+// 真的比較像才換上去。使用者開始猜題、改檔案或重做時就停手。
 func (a *App) Improve(round int) {
 	s := a.State.Peek()
 	if round > core.MaxRounds || len(s.Quiz()) == 0 {
@@ -90,28 +107,121 @@ func (a *App) Improve(round int) {
 	me := &cancel
 	a.untune = me
 	a.Tune.Set(true)
+	a.TuneStep.Set(locales.FileStepGap())
+	if round == 1 {
+		a.TuneStep.Set(locales.FileStepContrast())
+	}
 	go func() {
 		defer cancel()
-		skill, ans, ok, err := a.Core.Better(ctx, s, s.Skill, s.Answers)
+		baseSkill := s.Skill
+		baseAns := s.Answers
+		var built *core.BuildResult
+		work := *s
+		if round == 1 {
+			br, bErr := a.Core.BuildLayer3(ctx, s, baseSkill, func(step string) {
+				a.Post(func() {
+					if a.untune == me {
+						a.TuneStep.Set(tuneStepText(step))
+					}
+				})
+			})
+			if bErr != nil {
+				if errors.Is(bErr, context.Canceled) {
+					return
+				}
+				log.Print(bErr) // 第 3 層失敗不擋原本的差距檢查
+			} else {
+				built = &br
+				if br.Skill != "" {
+					baseSkill = br.Skill
+				}
+				work.Cards, work.Contrast, work.Hypos = br.Cards, br.Contrast, br.Hypos
+			}
+		}
+		a.Post(func() {
+			if a.untune == me {
+				a.TuneStep.Set(locales.FileStepGap())
+			}
+		})
+		var ansErr error
+		if built != nil && built.Changed {
+			got, aErr := a.Core.Answer(ctx, &work, baseSkill)
+			if aErr != nil {
+				ansErr = aErr
+			} else {
+				baseAns = got
+			}
+		}
+		var skill string
+		var ans map[string][]string
+		var ok bool
+		var err error
+		if ansErr != nil {
+			err = ansErr
+		} else {
+			skill, ans, ok, err = a.Core.Better(ctx, &work, baseSkill, baseAns)
+			if err == nil && !ok && built != nil && built.Changed {
+				skill, ans, ok = baseSkill, baseAns, true
+			}
+		}
 		var words []tone.AIWord
 		if ok {
-			words = a.caught(s, ans)
+			words = a.caught(&work, ans)
+		} else if built != nil && built.Changed && ansErr == nil && len(baseAns) > 0 && !errors.Is(err, context.Canceled) {
+			words = a.caught(&work, baseAns)
 		}
 		a.Post(func() {
 			if a.untune != me { // 被叫停的，calm 已經收好了
 				return
 			}
 			a.Tune.Set(false)
-			if a.untune = nil; err != nil {
-				log.Print(err) // 原本那一版還在用，不用打擾使用者
+			a.TuneStep.Set("")
+			a.untune = nil
+			if errors.Is(err, context.Canceled) {
 				return
 			}
-			if now := a.State.Peek(); !ok || now.Now != s.Now || len(now.Guesses) > 0 {
+			now := a.State.Peek()
+			if now.Now != s.Now || len(now.Guesses) > 0 {
 				return
 			}
-			a.Edit(func(s *Saved) {
-				s.Catch(words)
-				s.Adopt(voice.KeepFixes(skill, s.Fixes, s.Masks), "自動改得更像", a.Settings.Peek().WriterModel(), ans)
+			hasBuilt := built != nil && (len(built.Cards) > 0 || built.Contrast != "" || len(built.Hypos) > 0)
+			if err != nil {
+				log.Print(err) // 原本那一版或第 3 層結果留著，不用打擾使用者
+				if hasBuilt || (built != nil && built.Changed) {
+					a.Edit(func(st *Saved) {
+						if hasBuilt {
+							st.Cards, st.Contrast, st.Hypos = built.Cards, built.Contrast, built.Hypos
+						}
+						if built.Changed {
+							var adoptAns map[string][]string
+							if ansErr == nil {
+								adoptAns = baseAns
+								st.Catch(words)
+							}
+							st.Adopt(voice.KeepFixes(baseSkill, st.Fixes, st.Masks), "自動改得更像", a.Settings.Peek().WriterModel(), adoptAns)
+						}
+					})
+					if built.Changed {
+						a.NewSession()
+						a.Say(locales.AppImproved())
+					}
+				}
+				return
+			}
+			if !ok {
+				if hasBuilt {
+					a.Edit(func(st *Saved) {
+						st.Cards, st.Contrast, st.Hypos = built.Cards, built.Contrast, built.Hypos
+					})
+				}
+				return
+			}
+			a.Edit(func(st *Saved) {
+				if hasBuilt {
+					st.Cards, st.Contrast, st.Hypos = built.Cards, built.Contrast, built.Hypos
+				}
+				st.Catch(words)
+				st.Adopt(voice.KeepFixes(skill, st.Fixes, st.Masks), "自動改得更像", a.Settings.Peek().WriterModel(), ans)
 			})
 			a.NewSession()
 			a.Say(locales.AppImproved())
@@ -135,6 +245,7 @@ func (a *App) Calm() {
 		(*a.untune)()
 		a.untune = nil
 		a.Tune.Set(false)
+		a.TuneStep.Set("")
 	}
 }
 

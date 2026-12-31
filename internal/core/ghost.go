@@ -72,10 +72,17 @@ const polishFrom = 2
 
 // Polish 檢查初稿，把抓到的句子交給 AI 改。改的時候出錯就留著手上最好的那一版，文章不會不見。
 // step 會收到現在要改幾處。
-func (c *Core) Polish(ctx context.Context, s *State, first string, j Job, step func(n int)) (voice.Draft, error) {
+func (c *Core) Polish(ctx context.Context, s *State, first string, j Job, step func(n int)) (d voice.Draft, err error) {
 	k := s.look(j)
+	avoid := s.AvoidWords()
+	defer func() {
+		if next := voice.Tidy(d.Text, k.Style, avoid, k.Lang, false); next != d.Text {
+			d.Text = next
+			d.Left = tone.Sniff(d.Text, k)
+		}
+	}()
 	first = strings.TrimSpace(first)
-	d := voice.Draft{First: first, Found: tone.Sniff(first, k)}
+	d = voice.Draft{First: first, Found: tone.Sniff(first, k)}
 	d.Text, d.Marks = tone.FixMarks(first, k.Style, k.Lang)
 	d.Left = tone.Sniff(d.Text, k)
 	set := c.Settings()
@@ -84,9 +91,9 @@ func (c *Core) Polish(ctx context.Context, s *State, first string, j Job, step f
 		if step != nil {
 			step(len(ts))
 		}
-		out, err := ai.Once(ctx, set.Provider(), set.WriterModel(), voice.FixPrompt(s.Pen(j.Place), d.Text, ts), nil)
-		if err != nil {
-			return d, err
+		out, callErr := ai.Once(ctx, set.Provider(), set.WriterModel(), voice.FixPrompt(s.Pen(j.Place), d.Text, ts), nil)
+		if callErr != nil {
+			return d, callErr
 		}
 		d.Rounds++
 		text, done := voice.ApplyFixes(d.Text, ts, voice.ParseFixes(out, len(ts)), k)
@@ -104,8 +111,8 @@ func (c *Core) Draft(ctx context.Context, s *State, j Job) (string, error) {
 	set := c.Settings()
 	recall := ""
 	if set.Recall {
-		if ps, err := c.Recall(s, j.Msg.Text, 5); err == nil { // 找不到參考就照常寫
-			recall = voice.GhostRecallText(ps, s.Masks)
+		if near, plain, err := c.Recall(s, j.Msg.Text, "", 5, 10); err == nil { // 找不到參考就照常寫
+			recall = voice.GhostRecallText(near, plain, s.Masks)
 		}
 	}
 	return ai.Once(ctx, set.Provider(), set.WriterModel(), s.Opening(j, recall), nil)

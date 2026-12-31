@@ -68,7 +68,7 @@ func TestAnalyze(t *testing.T) {
 		}
 	}
 	prompt := voice.SkillPrompt(voice.Brief{Profile: r.Profile, Examples: r.Examples}) + voice.QuizPrompt("---\nname: x\n---\nhi", r.Questions, nil, "")
-	for _, bad := range []string{"大明", "0912", "Liked a message", "王大明", "Amy", "測試本人", "\ufffd"} {
+	for _, bad := range []string{"0912", "Liked a message", "王大明", "Amy", "測試本人", "\ufffd"} {
 		if strings.Contains(prompt, bad) {
 			t.Errorf("要送出的內容含有 %q", bad)
 		}

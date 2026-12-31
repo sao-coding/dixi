@@ -62,9 +62,9 @@ func TestPairsFollowReplies(t *testing.T) {
 		k.say(min, "阿明", fmt.Sprintf("好喔%d", d), 0)              // 10
 		k.say(min, "本人", fmt.Sprintf("那就這樣囉%d", d), 0)           // 沒按回覆，照舊看前一個人
 	}
-	train, test, _, _ := tone.Pairs(k.lib(), tone.Options{})
+	sp := tone.Pairs(k.lib(), tone.Options{})
 	n := map[string]int{}
-	for _, p := range append(train, test...) {
+	for _, p := range append(slices.Clone(sp.Train), append(slices.Clone(sp.Valid), sp.Test...)...) {
 		said, last := p.Reply[0], p.Context[len(p.Context)-1]
 		heard := strings.Join(last.Msgs, "")
 		switch {

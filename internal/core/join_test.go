@@ -415,3 +415,61 @@ func TestOldDatabasePairs(t *testing.T) {
 		t.Errorf("以前合併時留下的進度沒有接回來：%+v", ts)
 	}
 }
+
+// 合併和拆開帳號時，FriendGuesses 必須跟著各自的版走，不能混到另一個帳號。
+func TestSplitKeepsFriendGuesses(t *testing.T) {
+	c, src := setup(t)
+	_, err := c.Import([]string{src}, nil)
+	must(t, err)
+	a, b := who(t, c, "林小華", "instagram"), who(t, c, "王大明", chat.SealedSource)
+	made(t, c, a, "林小華的")
+	made(t, c, b, "王大明的")
+
+	sa, sb := load(t, c, a.ID), load(t, c, b.ID)
+	qa, qb := sa.Questions(), sb.Questions()
+	if len(qa) < 2 || len(qb) < 1 {
+		t.Fatalf("題數不夠：a=%d b=%d", len(qa), len(qb))
+	}
+	ansA := map[string][]string{qa[0].ID: {"a0"}, qa[1].ID: {"a1"}}
+	ansB := map[string][]string{qb[0].ID: {"b0"}}
+	sa.Answered(ansA)
+	sa.RecordGuess(qa[0].ID, core.ByMe, true)
+	sa.RecordGuess(qa[0].ID, core.ByFriend, false)
+	sa.RecordGuess(qa[1].ID, core.ByFriend, true)
+	must(t, c.Save(sa))
+
+	sb.Answered(ansB)
+	sb.RecordGuess(qb[0].ID, core.ByMe, false)
+	sb.RecordGuess(qb[0].ID, core.ByFriend, true)
+	must(t, c.Save(sb))
+
+	// 合併後切到另一份帶過來的版本（combine 挑最後做的那份當主），再拆開
+	_, err = c.Merge(a.ID, b.ID)
+	must(t, err)
+	merged := load(t, c, a.ID)
+	other := slices.IndexFunc(merged.Versions, func(v core.Version) bool { return v.Of != "" })
+	if other < 0 {
+		t.Fatalf("找不到另一份帶過來的版本：%+v", merged.Versions)
+	}
+	wantFriend := merged.Versions[other].FriendGuesses
+	must(t, merged.Restore(merged.Versions[other].T))
+	if len(merged.FriendGuesses) != len(wantFriend) {
+		t.Fatalf("切換版本時 FriendGuesses 不對：got=%+v want=%+v", merged.FriendGuesses, wantFriend)
+	}
+	must(t, c.Save(merged))
+
+	must(t, c.Split(a.ID))
+	gotA, gotB := load(t, c, a.ID), load(t, c, b.ID)
+	if len(gotA.FriendGuesses) != 2 || gotA.FriendGuesses[qa[0].ID].Right || !gotA.FriendGuesses[qa[1].ID].Right {
+		t.Fatalf("拆開後 a 的 FriendGuesses 錯了：%+v", gotA.FriendGuesses)
+	}
+	if _, leaked := gotA.FriendGuesses[qb[0].ID]; leaked {
+		t.Fatalf("b 的 FriendGuesses 漏到 a 了：%+v", gotA.FriendGuesses)
+	}
+	if len(gotB.FriendGuesses) != 1 || !gotB.FriendGuesses[qb[0].ID].Right {
+		t.Fatalf("拆開後 b 的 FriendGuesses 錯了：%+v", gotB.FriendGuesses)
+	}
+	if _, leaked := gotB.FriendGuesses[qa[0].ID]; leaked {
+		t.Fatalf("a 的 FriendGuesses 漏到 b 了：%+v", gotB.FriendGuesses)
+	}
+}

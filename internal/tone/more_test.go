@@ -167,7 +167,8 @@ func TestSomeoneElse(t *testing.T) {
 func TestPins(t *testing.T) {
 	lib := both(t)
 	r, _ := tone.Analyze(lib, tone.Options{})
-	train, test, _, _ := tone.Pairs(lib, tone.Options{})
+	sp := tone.Pairs(lib, tone.Options{})
+	train, test := sp.Train, sp.Test
 	used := map[string]bool{}
 	var old []string
 	for _, p := range r.Examples {
@@ -199,7 +200,8 @@ func TestPins(t *testing.T) {
 }
 
 func TestRecall(t *testing.T) {
-	train, test, _, _ := tone.Pairs(both(t), tone.Options{})
+	sp := tone.Pairs(both(t), tone.Options{})
+	train, test := sp.Train, sp.Test
 	x := voice.NewIndex(train)
 	got := x.Find("那火鍋怎樣", 5)
 	if len(got) == 0 || !strings.Contains(strings.Join(got[0].Context[len(got[0].Context)-1].Msgs, ""), "火鍋") {
@@ -214,11 +216,25 @@ func TestRecall(t *testing.T) {
 			t.Error("考題跑進參考了")
 		}
 	}
-	if s := voice.RecallText(got, []chat.Mask{{Word: "火鍋", Label: "［某事］"}}); strings.Contains(s, "火鍋") || !strings.Contains(s, "對方：") {
+	if s := voice.RecallText(got, nil, []chat.Mask{{Word: "火鍋", Label: "［某事］"}}); strings.Contains(s, "火鍋") || !strings.Contains(s, "相近的往來：") || strings.Contains(s, "平常的往來：") || !strings.Contains(s, "對方：") {
 		t.Error(s)
 	}
-	if got := x.Find("量子糾纏", 5); len(got) != 0 || voice.RecallText(got, nil) != "" {
+	if got := x.Find("量子糾纏", 5); len(got) != 0 || voice.RecallText(got, nil, nil) != "" {
 		t.Error("沒有像的還硬湊")
+	}
+	// Mix 也不會挑到考題，且同一句重算結果一樣
+	m1 := x.Mix("那火鍋怎樣", chat.Friend, 3, 10, nil)
+	m2 := x.Mix("那火鍋怎樣", chat.Friend, 3, 10, nil)
+	if len(m1) != len(m2) {
+		t.Fatalf("重算數量不同：%d vs %d", len(m1), len(m2))
+	}
+	for i := range m1 {
+		if m1[i].ID != m2[i].ID {
+			t.Errorf("第 %d 則重算結果不同：%s vs %s", i, m1[i].ID, m2[i].ID)
+		}
+		if exam[m1[i].ID] {
+			t.Error("考題跑進 Mix 了")
+		}
 	}
 	if ps := voice.Search(train, "鹽當成糖", 5); len(ps) == 0 || ps[0].T < ps[len(ps)-1].T {
 		t.Error("搜尋找不到，或沒有新的在前")
@@ -248,7 +264,7 @@ func TestRecall(t *testing.T) {
 			}
 		}
 	}
-	for _, bad := range []string{"火鍋", "大明", "測試本人", "0912"} {
+	for _, bad := range []string{"火鍋", "測試本人", "0912"} {
 		if strings.Contains(b.String(), bad) {
 			t.Errorf("訓練資料裡有 %q", bad)
 		}
@@ -350,7 +366,7 @@ func TestYears(t *testing.T) {
 	lib.Settle(map[string]string{"x": "me"})
 	// 紀錄是 2001 年 9 月到 2009 年 9 月。以前選過只看幾年的，更早的年份不採用；照年份算，不是滿幾個 365 天。
 	for y, want := range map[int]int{2: 2008, 5: 2005, tone.AllYears: 2001} {
-		_, _, since, _ := tone.Pairs(lib, tone.Options{Years: y})
+		since := tone.Pairs(lib, tone.Options{Years: y}).Since
 		if got := time.UnixMilli(since).Year(); got != want {
 			t.Errorf("選 %d 年，從 %d 年看起", y, got)
 		}

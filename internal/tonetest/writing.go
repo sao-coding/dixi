@@ -12,7 +12,7 @@ import (
 
 // 寫文章用的虛構資料：很愛連傳好幾則講一件事的人，還有一篇很像 AI 寫的文章。
 
-// TellerSaid 是對方講的長段落，TellerSick 是跟敏感的事有關的，TellerPlace 有住址：都不能被挑進去。
+// TellerSaid 是對方講的長段落，TellerPlace 有住址：都不能被挑進去。TellerSick 含敏感詞但不含聯絡方式，現在會留著。
 const (
 	TellerSaid  = "因為我那天剛好在旁邊所以我全部都看到了"
 	TellerSick  = "後來醫生說要再觀察"

@@ -58,7 +58,7 @@ func (s *State) last() int64 {
 
 // use 換成某一版的內容。
 func (s *State) use(v Version) {
-	s.Skill, s.Answers, s.Guesses, s.Now = v.Skill, v.Answers, v.Guesses, v.T
+	s.Skill, s.Answers, s.Guesses, s.FriendGuesses, s.Now = v.Skill, v.Answers, v.Guesses, v.FriendGuesses, v.T
 }
 
 // parts 把合在一起的進度拆回原本的一份一份，合併之後改過的內容也帶回去。

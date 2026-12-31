@@ -14,6 +14,9 @@ import (
 const (
 	keepAsked = 2000 // 出過的題目最多記這麼多個，超過忘掉最舊的
 	keepPast  = 10   // 每一版最多留幾批舊分數
+
+	ByMe     = "me"     // 自己作答（舊資料預設）
+	ByFriend = "friend" // 朋友作答
 )
 
 // ErrNoMore 是沒考過的對話不夠湊一批了。
@@ -21,12 +24,15 @@ var ErrNoMore = errors.New("沒有沒考過的對話了")
 
 // Round 是某一版在以前某一批題目上的成績，猜過的都留著。
 type Round struct {
-	Batch   int                 `json:"batch"`
-	Answers map[string][]string `json:"answers,omitempty"`
-	Guesses map[string]Guess    `json:"guesses,omitempty"`
-	Off     float64             `json:"off"`
-	N       int                 `json:"n"`
-	Fooled  int                 `json:"fooled"`
+	Batch         int                 `json:"batch"`
+	Answers       map[string][]string `json:"answers,omitempty"`
+	Guesses       map[string]Guess    `json:"guesses,omitempty"`
+	FriendGuesses map[string]Guess    `json:"friendGuesses,omitempty"`
+	Off           float64             `json:"off"`
+	N             int                 `json:"n"`
+	Fooled        int                 `json:"fooled"`
+	FriendN       int                 `json:"friendN,omitempty"`
+	FriendFooled  int                 `json:"friendFooled,omitempty"`
 }
 
 // 沒有記批次的舊資料都是第 1 批。
@@ -43,11 +49,14 @@ func (v *Version) move(n int) {
 	if v.BatchNo() == n {
 		return
 	}
-	if len(v.Answers) > 0 || len(v.Guesses) > 0 {
-		v.Past = append(slices.Clone(v.Past), Round{v.BatchNo(), v.Answers, v.Guesses, v.Off, v.N, v.Fooled})
+	if len(v.Answers) > 0 || len(v.Guesses) > 0 || len(v.FriendGuesses) > 0 {
+		v.Past = append(slices.Clone(v.Past), Round{
+			Batch: v.BatchNo(), Answers: v.Answers, Guesses: v.Guesses, FriendGuesses: v.FriendGuesses,
+			Off: v.Off, N: v.N, Fooled: v.Fooled, FriendN: v.FriendN, FriendFooled: v.FriendFooled,
+		})
 		v.Past = v.Past[max(0, len(v.Past)-keepPast):]
 	}
-	v.Batch, v.Answers, v.Guesses, v.Off, v.N, v.Fooled = n, nil, nil, -1, 0, 0
+	v.Batch, v.Answers, v.Guesses, v.FriendGuesses, v.Off, v.N, v.Fooled, v.FriendN, v.FriendFooled = n, nil, nil, nil, -1, 0, 0, 0, 0
 }
 
 // asked 是出過的全部題目。有 Asked 這一欄之前出的，從存著的答案和猜測認。
@@ -62,10 +71,13 @@ func (s *State) asked() []string {
 		}
 	}
 	answered(s.Answers, s.Guesses)
+	answered(nil, s.FriendGuesses)
 	for _, v := range s.Versions {
 		answered(v.Answers, v.Guesses)
+		answered(nil, v.FriendGuesses)
 		for _, r := range v.Past {
 			answered(r.Answers, r.Guesses)
+			answered(nil, r.FriendGuesses)
 		}
 	}
 	for _, id := range s.Asked {
@@ -94,7 +106,54 @@ func (s *State) ask(ids []string) {
 // Answered 收下 AI 對這批題目的答案，之前的猜測清掉重猜。
 func (s *State) Answered(ans map[string][]string) {
 	s.ask(slices.Sorted(maps.Keys(ans)))
-	s.Answers, s.Guesses = ans, nil
+	s.Answers, s.Guesses, s.FriendGuesses = ans, nil, nil
+}
+
+// GuessesOf 回傳指定作答者的猜測表；沒指定或舊資料都算我自己。
+func (s *State) GuessesOf(by string) map[string]Guess {
+	if by == ByFriend {
+		return s.FriendGuesses
+	}
+	return s.Guesses
+}
+
+// RecordGuess 記下一題的猜測結果，自己和朋友分開存。
+func (s *State) RecordGuess(id, by string, right bool) {
+	if by == ByFriend {
+		g := maps.Clone(s.FriendGuesses)
+		if g == nil {
+			g = map[string]Guess{}
+		}
+		g[id] = Guess{Right: right, By: ByFriend}
+		s.FriendGuesses = g
+		return
+	}
+	g := maps.Clone(s.Guesses)
+	if g == nil {
+		g = map[string]Guess{}
+	}
+	g[id] = Guess{Right: right, By: ByMe}
+	s.Guesses = g
+}
+
+// TallyBy 回傳指定作答者在這批題目猜了幾題、被騙幾題。
+func (s *State) TallyBy(by string) (n, fooled int) {
+	gs := s.GuessesOf(by)
+	for _, p := range s.Quiz() {
+		if g, ok := gs[p.ID]; ok {
+			if n++; !g.Right {
+				fooled++
+			}
+		}
+	}
+	return n, fooled
+}
+
+// TallySplit 一次回傳自己和朋友各自猜了幾題、被騙幾題。
+func (s *State) TallySplit() (meN, meFooled, friendN, friendFooled int) {
+	meN, meFooled = s.TallyBy(ByMe)
+	friendN, friendFooled = s.TallyBy(ByFriend)
+	return
 }
 
 // Repick 讓下次計算重挑範例。考題留著：加一份紀錄就把猜過的題目換掉沒有道理。
@@ -130,7 +189,7 @@ func (s *State) Take(r *tone.Result) {
 	s.sync() // 趁題目還沒換，把這批的分數記好
 	s.ask(nil)
 	s.Batch = s.BatchNo() + 1
-	s.Answers, s.Guesses, s.Result = nil, nil, r
+	s.Answers, s.Guesses, s.FriendGuesses, s.Result = nil, nil, nil, r
 	s.Versions = slices.Clone(s.Versions)
 	for i := range s.Versions {
 		if v := &s.Versions[i]; v.T == s.Now {

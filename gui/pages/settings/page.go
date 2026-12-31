@@ -36,6 +36,8 @@ func Page(a *app.App) {
 						func(x core.Settings) bool { return !x.NoCheck }, func(x *core.Settings, on bool) { x.NoCheck = !on })
 					toggle(a, locales.SettingsRecall(), locales.SettingsRecallSub(),
 						func(x core.Settings) bool { return x.Recall }, func(x *core.Settings, on bool) { x.Recall = on })
+					toggle(a, locales.SettingsCritique(), locales.SettingsCritiqueSub(),
+						func(x core.Settings) bool { return x.Critique }, func(x *core.Settings, on bool) { x.Critique = on })
 				})
 				ui.Column().Children(func() {
 					charts.Section(locales.SettingsPersona(), locales.SettingsPersonaSub())

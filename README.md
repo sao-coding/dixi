@@ -137,7 +137,7 @@ Install one and sign in to it, then choose it on Dixi's **Settings** page. Stati
 
 **How it is filtered.**
 
-- Conversations picked from your history are skipped if they contain names Dixi has seen, phone numbers or long numbers, links, email addresses, street addresses or sensitive topics (such as passwords, money, health or sex).
+- Conversations picked from your history are skipped if they contain contact details such as phone numbers or long numbers, links, email addresses, @handles or street addresses. Names and sensitive topics are not filtered automatically; mark anything you want kept out yourself.
 - The other person is not named, and group members are labelled with placeholders. If you have tagged someone's relationship (friend, family and so on), that tag is included.
 - You can add your own words to mask. They are replaced with placeholders in everything sent to the AI and in exported voice files.
 - People you mark as private are never analysed or sent.

@@ -61,6 +61,9 @@ type Brief struct {
 	Writing  tone.Writing // 寫文章用的段落和基準，空的就不寫「寫文章時」那一節
 	Show     int          // 請 AI 放大約幾個範例，0 是照舊放 15 到 25 個
 	Lang     string       // 本人用哪一包（Result.Lang）
+	Contrast string       // 第 3 層：別人會這樣，你不會（不含朋友原話）
+	Hypos    []string     // 第 3 層：驗證過有幫助的行為假設
+	Cards    []Card       // 第 3 層：錯誤示範卡
 }
 
 // SkillPrompt 組出要送給 AI 的全部內容。畫面上的「會送出什麼」顯示的就是這個字串。
@@ -77,10 +80,10 @@ func SkillPrompt(in Brief) string {
 - 只輸出 SKILL.md 的內容本身，第一行就是 ---，不要加說明，也不要包在程式碼區塊裡。
 - frontmatter 有 name: my-tone 和一句` + pack.Prompt.Name + `的 description，說明何時使用。
 - 依序寫：「說話方式」「不要這樣」「不同情況怎麼回」` + map[bool]string{true: "「依對象調整」"}[rel != ""] + map[bool]string{true: "「" + writeHeading + "」"}[len(in.Writing.Tellings) > 0] + `「範例」。` + pack.Prompt.Skill + `。
-- 「說話方式」和「不要這樣」的每一條，句尾用〔依據：…〕標出是從哪個統計或第幾段對話來的，例如〔依據：句號 2，別人 14〕。找不到依據的就不要寫。範例裡不要標。
-- 每條規則都要有下面的統計或對話支持，寫得具體，例如字數、一次幾則、用哪個語助詞。不要寫「輕鬆活潑」這種空話。
-- 我和別人差很多的地方要寫，大家都這樣但 AI 平常不會做到的也要寫（句子短、不打句號、拆成好幾則）。
-- 口頭禪要寫大約多常用，提醒不要每句都用。平淡的回覆也是我的樣子。
+- 「說話方式」和「不要這樣」的每一條，句尾用〔依據：…〕標出是從哪個統計或第幾段對話來的，例如〔依據：句號 0／2675 則〕。找不到依據的就不要寫。範例裡不要標。
+- 每條規則都要有下面的統計或對話支持，只寫兩端（「幾乎不用」「幾乎總是」）和實際會用的寫法（例如用哪種笑、哪些語助詞、哪些 emoji），不要寫中間比例、平均字數或一次幾則（長度和條數由程式另外控制）。不要寫「輕鬆活潑」這種空話。
+- 「幾乎不用」和「幾乎總是」的兩端都要寫，大家都這樣但 AI 平常不會做到的也要寫（例如不打句號、不用某些笑法）。比例落在中間或樣本太少的不要寫，也不要自己推測百分比。
+- 口頭禪和語助詞只寫本人實際會用的寫法，不要寫比例，並提醒不要每句都用。平淡的回覆也是我的樣子。
 - ` + exampleCount(in) + `，涵蓋不同情況。對方說的話改寫成一句情境描述，不要照抄；我的回覆照原文，一則一行，用「> 」開頭。
 - 不要推測或寫出我的個人資料、經歷和人際關係。［某人］這類代號不要放進範例。
 ` + avoidRule(p) + writeRule(in.Writing) + `
@@ -92,72 +95,31 @@ func SkillPrompt(in Brief) string {
 		fmt.Fprintf(&b, "其中 %d 則是我在群組裡說的，其他都是一對一。\n", p.Group)
 	}
 	if p.Mine < tone.Enough {
-		b.WriteString("注意：樣本很少，數字只能參考。\n")
+		b.WriteString("注意：樣本很少，兩端還不判定，以下只供參考。\n")
 	}
-	fmt.Fprintf(&b, "- 一則訊息字數中位數：我 %d，別人 %d；我有九成不超過 %d 字\n", p.Len, p.LenOth, p.Len90)
-	fmt.Fprintf(&b, "- 一次連發兩則以上：%s%%\n", tone.Num(p.Burst))
-	if p.Laugh > 0 {
-		fmt.Fprintf(&b, "- 打「哈」時通常連打 %d 個\n", p.Laugh)
-	}
-	b.WriteString("- 每 100 則訊息出現在幾則裡：\n")
-	for _, r := range p.Rates {
-		if r.Me >= 0.5 || r.Others >= 0.5 {
-			fmt.Fprintf(&b, "  - %s：我 %s，別人 %s\n", strings.TrimSpace(r.Name), tone.Num(r.Me), tone.Num(r.Others))
-		}
-	}
-	if lines := lengthLines(p.ByLen); len(lines) > 0 {
-		b.WriteString("- 按一則的字數分開看，差很多的（每 100 則幾則）：\n")
-		for _, l := range lines {
-			b.WriteString("  - " + l + "\n")
-		}
-	}
-	gone := map[string]bool{} // 已經不用的，不要又列在常用裡
-	for _, x := range in.Habits.Gone {
-		gone[x.Word] = x.Word != ""
-	}
-	p.Emoji = slices.DeleteFunc(slices.Clone(p.Emoji), func(e string) bool { return gone[e] })
-	p.Phrases = slices.DeleteFunc(slices.Clone(p.Phrases), func(x tone.Phrase) bool { return gone[x.Word] })
-	if len(p.Emoji) > 0 {
-		fmt.Fprintf(&b, "- 最常用的 emoji（由多到少）：%s\n", strings.Join(p.Emoji, " "))
-	}
-	if len(p.Pics) > 0 {
-		b.WriteString("- 每 100 則訊息裡，不是文字的有幾則（我／別人）：")
-		for i, x := range p.Pics {
-			if i > 0 {
-				b.WriteString("、")
-			}
-			fmt.Fprintf(&b, "%s %s／%s", x.Name, tone.Num(x.Me), tone.Num(x.Others))
-		}
-		b.WriteString("\n")
-	}
+	goneWords, goneIDs := goneSets(in.Habits.Gone)
+	b.WriteString(endsText(p, goneWords, goneIDs))
+	p.Phrases = slices.DeleteFunc(slices.Clone(p.Phrases), func(x tone.Phrase) bool { return goneWords[x.Word] })
 	if len(p.Openers) > 0 {
-		b.WriteString("- 我回話時常用的開頭（每 100 次幾次，我／別人）：")
-		for i, x := range p.Openers {
-			if i > 0 {
-				b.WriteString("、")
-			}
-			fmt.Fprintf(&b, "%s %s／%s", chat.ApplyMasks(x.Word, ms), tone.Num(x.Me), tone.Num(x.Others))
+		var ws []string
+		for _, x := range p.Openers {
+			ws = append(ws, chat.ApplyMasks(x.Word, ms))
 		}
-		b.WriteString("\n")
-	}
-	if p.AskBack > 0 {
-		fmt.Fprintf(&b, "- 對方問問題時，我有 %s%% 先用問句回\n", tone.Num(p.AskBack))
+		b.WriteString("- 我回話時實際會用的開頭（不寫比例、不要每句都用）：" + strings.Join(ws, "、") + "\n")
 	}
 	if len(p.Phrases) > 0 {
-		b.WriteString("- 我比別人常說的詞（每 1000 則出現幾則，我／別人）：")
-		for i, x := range p.Phrases {
-			if i > 0 {
-				b.WriteString("、")
-			}
-			fmt.Fprintf(&b, "%s %s／%s", chat.ApplyMasks(x.Word, ms), tone.Num(x.Me), tone.Num(x.Others))
+		var ws []string
+		for _, x := range p.Phrases {
+			ws = append(ws, chat.ApplyMasks(x.Word, ms))
 		}
-		b.WriteString("\n")
+		b.WriteString("- 我實際常用的詞（不寫比例、不要每句都用）：" + strings.Join(ws, "、") + "\n")
 	}
 	b.WriteString(habitText(in.Habits, ms))
-	b.WriteString(avoidText(p.Avoid, ms))
+	b.WriteString(avoidText(p, ms))
 	b.WriteString(rel)
 	b.WriteString(personaText(in))
 	b.WriteString(writeText(in.Writing, ms, in.Lang))
+	b.WriteString(notesPromptBlock(in.Contrast, in.Hypos, in.Cards, ms, false))
 	if len(fixes) > 0 {
 		b.WriteString("\n# 我親自糾正過的回覆（最重要，要照這個調整）\n")
 		for _, f := range fixes {
@@ -250,26 +212,29 @@ func exampleCount(in Brief) string {
 	return fmt.Sprintf("放大約 %d 個範例（%d 到 %d）", n, max(1, n-3), n+3)
 }
 
-// avoidRule 是有 AI 腔清單時多加的那一條要求。
+// avoidRule 是有 AI 腔清單且樣本夠多時多加的那一條要求。
 func avoidRule(p tone.Profile) string {
-	if len(p.Avoid) == 0 {
+	if len(p.Avoid) == 0 || (p.Mine > 0 && p.Mine < tone.EndMinN) {
 		return ""
 	}
 	return "- 「AI 常用、但我幾乎不用的詞」列出的詞寫進「不要這樣」，依據的格式和其他規則一樣。\n"
 }
 
-// avoidText 列出 AI 愛用、我幾乎不用的詞。
-func avoidText(ps []tone.Phrase, ms []chat.Mask) string {
+// avoidText 列出 AI 愛用、我幾乎不用的詞，不附別人使用的中間比例。
+func avoidText(p tone.Profile, ms []chat.Mask) string {
+	if p.Mine > 0 && p.Mine < tone.EndMinN {
+		return ""
+	}
 	var out []string
-	for _, x := range ps {
+	for _, x := range p.Avoid {
 		if len(out) < tone.MaxAvoid && tone.Allowed(x.Word, ms) {
-			out = append(out, fmt.Sprintf("%s %s／%s", x.Word, tone.Num(x.Me), tone.Num(x.Others)))
+			out = append(out, x.Word)
 		}
 	}
 	if len(out) == 0 {
 		return ""
 	}
-	return "\n# AI 常用、但我幾乎不用的詞（每 1000 則，我／別人）\n" + strings.Join(out, "、") + "\n"
+	return "\n# AI 常用、但我幾乎不用的詞\n" + strings.Join(out, "、") + "\n"
 }
 
 // habitText 是最近才養成的、和已經不用的習慣。
@@ -291,19 +256,19 @@ func habitText(h tone.Habits, ms []chat.Mask) string {
 	return b.String()
 }
 
-// relText 列出你對不同關係的人、在群組裡講話差在哪。資料不夠的不寫，免得 AI 亂下結論。
+// relText 列出你對不同關係的人、在群組裡兩端差在哪。資料不夠、或兩邊都在中間的不寫。
 func relText(in Brief) string {
 	var b strings.Builder
 	row := func(name string, p, than tone.Profile, usual string) {
-		fmt.Fprintf(&b, "- %s（%d 則）：一則 %d 字，九成不超過 %d 字，連發 %s%%", name, p.Mine, p.Len, p.Len90, tone.Num(p.Burst))
-		var diff tone.Profile
-		for i, x := range p.Rates {
-			if i < len(than.Rates) {
-				diff.Rates = append(diff.Rates, tone.Rate{ID: x.ID, Name: x.Name, Me: x.Me, Others: than.Rates[i].Me})
-			}
+		ds := relDiff(p, than, usual, 6)
+		if usual == "" && len(ds) == 0 {
+			return
 		}
-		for _, x := range diff.Distinct(6) {
-			fmt.Fprintf(&b, "；%s %s（%s %s）", strings.TrimSpace(x.Name), tone.Num(x.Me), usual, tone.Num(x.Others))
+		fmt.Fprintf(&b, "- %s（%d 則）", name, p.Mine)
+		if len(ds) > 0 {
+			b.WriteString("：" + strings.Join(ds, "；"))
+		} else {
+			b.WriteString("：兩端和" + usual + "沒有差別")
 		}
 		b.WriteString("\n")
 	}
@@ -322,7 +287,7 @@ func relText(in Brief) string {
 	if b.Len() == 0 {
 		return ""
 	}
-	return "\n# 我對不同的人講話的差別（每 100 則幾則）\n" + b.String() + "「依對象調整」只能寫這裡有列出來的。沒有特別說的時候，當作一對一。\n"
+	return "\n# 我對不同的人講話的差別\n" + b.String() + "「依對象調整」只能寫這裡有列出來的。沒有特別說的時候，當作一對一。\n"
 }
 
 var (
@@ -358,7 +323,7 @@ func RevisePrompt(skill string, gaps []tone.Gap, id string, words ...tone.AIWord
 
 要求：
 - 只輸出改好的 SKILL.md 全文，第一行就是 ---，不要加說明，也不要包在程式碼區塊裡。
-- 只改跟差距有關的規則，寫得更明確，例如字數上限、多常用。其他規則、範例和「本人糾正過的回覆」原樣保留，規則後面的〔依據：…〕也要留著。
+- 只改跟差距有關的規則，保留「幾乎不用」「幾乎總是」兩端和實際會用的寫法，不要在檔案裡寫中間比例、平均字數或一次幾則（長度和條數由程式另外控制）。其他規則、範例和「本人糾正過的回覆」原樣保留，規則後面的〔依據：…〕也要留著。
 - 不要在檔案裡提到這次測量或差距數字。
 `)
 	b.WriteString(writeIn(id, "- "))
@@ -372,7 +337,7 @@ func RevisePrompt(skill string, gaps []tone.Gap, id string, words ...tone.AIWord
 		b.WriteString("- 「AI 這次用了、我幾乎不用的詞」全部加進「不要這樣」。\n")
 	}
 	if slices.ContainsFunc(gaps, func(g tone.Gap) bool { return g.ID == tone.GapPhrase || g.ID == tone.GapOpener }) {
-		b.WriteString(`- 「` + lang.Name(tone.GapPhrase) + `」和「` + lang.Name(tone.GapOpener) + `」的差距，用調整範例或寫清楚多常用來補。照下面我的實際比例寫，例如每 100 則大約幾則；我不是每句都用，不要叫 AI 每句都塞。
+		b.WriteString(`- 「` + lang.Name(tone.GapPhrase) + `」和「` + lang.Name(tone.GapOpener) + `」的差距，用調整範例來補，不要在規則裡寫出現比例；我不是每句都用，不要叫 AI 每句都塞。
 `)
 	}
 	b.WriteString(`

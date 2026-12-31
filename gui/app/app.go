@@ -110,6 +110,7 @@ type App struct {
 	Chat     *ui.Signal[[]*Bubble]
 	Draft    *ui.Signal[string]
 	Rel      *ui.Signal[string] // 你扮演它的誰
+	Pretend  *ui.Signal[string] // 試聊假裝在跟哪位對象聊，空的是一般朋友
 	Replying *ui.Signal[bool]
 	sess     ai.Session
 	renew    bool   // 檔案換了，下一句重新開始對話
@@ -120,9 +121,11 @@ type App struct {
 
 	QuizBusy *ui.Signal[bool]
 	QuizAt   *ui.Signal[int]
-	QuizSeen string           // 畫面上是哪一題
-	Tune     *ui.Signal[bool] // 正在背景改得更像
-	OneSeen  *ui.Signal[bool] // 一個字的遮字提醒過了
+	QuizBy   *ui.Signal[string] // 猜題誰在作答：core.ByMe 或 core.ByFriend
+	QuizSeen string             // 畫面上是哪一題
+	Tune     *ui.Signal[bool]   // 正在背景改得更像
+	TuneStep *ui.Signal[string] // 背景建檔／自動檢查現在做到哪一步
+	OneSeen  *ui.Signal[bool]   // 一個字的遮字提醒過了
 	untune   *context.CancelFunc
 }
 
@@ -137,11 +140,11 @@ func New(dir, downloads string) *App {
 		Page:   ui.NewSignal("tone"), Who: ui.NewSignal(""), Query: ui.NewSignal(""), Busy: ui.NewSignal(""), Part: ui.NewSignal(-1.0), Err: ui.NewSignal(""),
 		Howto: ui.NewSignal(false), Asking: ui.NewSignal(false), Raw: ui.NewSignal(false), Export: ui.NewSignal(false), Adding: ui.NewSignal(false),
 		Sure: ui.NewSignal[*Confirm](nil), Join: ui.NewSignal[*Joining](nil), Twins: ui.NewSignal[*core.Twins](nil), TwinDone: ui.NewSignalFunc(map[string]bool{}, nil), TwinNote: ui.NewSignal[*TwinNote](nil), Full: ui.NewSignal[*tone.Pair](nil), Pasted: ui.NewSignal[*Pasting](nil), Mute: ui.NewSignal[*Muting](nil), Share: ui.NewSignal[*Sharing](nil), Hunt: NewHunt(), Shelf: ui.NewSignalFunc(shelfState{}, nil), Annual: newYearBook(), Server: newGuild(),
-		Chat: ui.NewSignalFunc[[]*Bubble](nil, nil), Draft: ui.NewSignal(""), Rel: ui.NewSignal(chat.Friend), Replying: ui.NewSignal(false), Fixing: ui.NewSignal[*Bubble](nil),
+		Chat: ui.NewSignalFunc[[]*Bubble](nil, nil), Draft: ui.NewSignal(""), Rel: ui.NewSignal(chat.Friend), Pretend: ui.NewSignal(""), Replying: ui.NewSignal(false), Fixing: ui.NewSignal[*Bubble](nil),
 		State: ui.NewSignalFunc(&Saved{}, nil), Settings: ui.NewSignalFunc(k.Settings(), nil), Folk: ui.NewSignalFunc[[]store.Person](nil, nil), Mates: ui.NewSignalFunc[[]Saved](nil, nil),
 		Dots: ui.NewSignalFunc[[]tone.Dot](nil, nil), Tab: ui.NewSignal(0), Kind: ui.NewSignal(""), Calc: ui.NewSignal(false),
 		Lit: ui.NewSignal(Lit{}), Find: ui.NewSignal(""), Over: ui.NewScrollState(), Mate: ui.NewSignal[*tone.Person](nil), Card: ui.NewSignal[*Card](nil), PairShot: ui.NewSignal[*PairShot](nil), RoomShot: ui.NewSignal[*RoomShot](nil), Need: ui.NewSignal[*tone.NeedMe](nil),
-		QuizBusy: ui.NewSignal(false), QuizAt: ui.NewSignal(0), Tune: ui.NewSignal(false), OneSeen: ui.NewSignal(false),
+		QuizBusy: ui.NewSignal(false), QuizAt: ui.NewSignal(0), QuizBy: ui.NewSignal(core.ByMe), Tune: ui.NewSignal(false), TuneStep: ui.NewSignal(""), OneSeen: ui.NewSignal(false),
 		Pen: newPen(k.Settings().Place),
 	}
 	a.Load(k.Settings().Current)
@@ -176,6 +179,7 @@ func (a *App) Load(target string) {
 	if s.Skill != "" {
 		a.Page.Set("chat")
 	}
+	a.Pretend.Set("")
 	a.QuizAt.Set(a.firstUnanswered())
 }
 

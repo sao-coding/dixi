@@ -11,6 +11,7 @@ import (
 	"dixi/gui/look"
 	"dixi/gui/say"
 	"dixi/internal/chat"
+	"dixi/internal/core"
 	"dixi/locales"
 
 	s "github.com/egoist/mygo/style"
@@ -56,7 +57,7 @@ func ChatPage(a *app.App) {
 					}
 					return locales.ChatLearned(len(st.Examples()), fmt.Sprint(len(st.Examples())))
 				})
-				ui.Show(func() bool { return ready() && !ghostOn(a) }, func() {
+				ui.Show(func() bool { return ready() && !ghostOn(a) && a.Pretend.Get() == "" }, func() {
 					ui.SelectNamed(a.Rel, chat.Relations, func(r string) string {
 						return locales.ChatYouAre(relCode(r))
 					}).Label(locales.ChatRoleLabel()).Style(s.NoShrink(true))
@@ -101,6 +102,17 @@ func learned(a *app.App) {
 	if st.Result == nil {
 		return
 	}
+	ui.Show(a.Tune.Get, func() {
+		ui.Column().Style(s.Gap(8)).Children(func() {
+			ui.ProgressBar(-1.0).Label(locales.FileChecking())
+			ui.Text(func() string {
+				if step := a.TuneStep.Get(); step != "" {
+					return step
+				}
+				return locales.FileCheckingSub()
+			}).Style(look.Muted, s.FontSize(13), s.LineHeight(1.45))
+		})
+	})
 	ui.Column().Style(s.Gap(16)).Children(func() {
 		for _, f := range st.Result.Profile.Facts() {
 			ui.Column().Style(s.Gap(1)).Children(func() {
@@ -126,17 +138,70 @@ func learned(a *app.App) {
 	})
 }
 
+func pretendRow(a *app.App) {
+	ids := ui.NewMemoFunc(func() []string {
+		out := []string{""}
+		for _, p := range core.PretendCandidates(a.State.Get(), a.Folk.Get()) {
+			out = append(out, p.ID)
+		}
+		return out
+	}, slices.Equal)
+	nameOf := func(id string) string {
+		if id == "" {
+			return locales.ChatPretendNone()
+		}
+		if p := app.FindPerson(a.Folk.Get(), id); p != nil {
+			return p.Name
+		}
+		return locales.ChatPretendNone()
+	}
+	ui.Watch(a.Pretend.Get, func(now, prev string) {
+		if now == prev {
+			return
+		}
+		if now != "" {
+			if p := app.FindPerson(a.Folk.Peek(), now); p != nil {
+				if p.Relation != "" {
+					a.Rel.Set(p.Relation)
+				} else {
+					a.Rel.Set(chat.Friend)
+				}
+			}
+		}
+		a.ResetChat()
+	})
+	ui.Show(func() bool { return len(ids.Get()) > 1 }, func() {
+		ui.Row().Style(s.Padding(8, 20), s.Gap(8), s.Align(s.Center), s.Wrap(true), s.NoShrink(true), s.BorderWidth(0, 0, 1, 0), look.Line).Children(func() {
+			ui.Text(locales.ChatPretendLabel()).Style(look.Muted, s.FontSize(13), s.NoShrink(true))
+			ui.SelectNamed(a.Pretend, ids, nameOf).Label(locales.ChatPretendLabel()).Style(s.NoShrink(true), s.MaxWidth(210))
+			ui.Show(func() bool { return a.Pretend.Get() != "" }, func() {
+				ui.Text(locales.ChatPretendNote()).Style(look.Muted, look.Tiny, s.NoShrink(true))
+			})
+		})
+	})
+}
+
 func room(a *app.App) {
+	pretendRow(a)
 	var list *ui.ListElement[*app.Bubble, int]
 	ui.Show(func() bool { return len(a.Chat.Get()) == 0 }, func() {
-		ui.Column().Style(look.Rest, s.Align(s.Center), s.Justify(s.Center), s.Gap(4), s.Padding(24)).Children(func() {
-			ui.Box().Style(s.Margin(0, 0, 12, 0)).Children(func() { look.MyFace(64) })
-			ui.Text(locales.ChatSayHi()).Style(look.H1)
-			ui.Text(func() string { return locales.ChatRoles(relCode(a.Rel.Get()), a.MeCode(), a.Whose()) }).Style(look.Muted)
-			ui.Row().Style(look.Wrap, s.Justify(s.Center), s.MaxWidth(420), s.Margin(18, 0, 0, 0)).Children(func() {
-				for _, o := range openers() {
-					look.Act(look.Chip, o, "").OnClick(func() { a.Draft.Set(o); a.Send() })
-				}
+		ui.ScrollView().Style(look.Rest).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.MinHeight(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(4), s.Padding(12, 20)).Children(func() {
+				ui.Box().Style(s.Margin(0, 0, 8, 0)).Children(func() { look.MyFace(52) })
+				ui.Text(locales.ChatSayHi()).Style(look.H1)
+				ui.Text(func() string {
+					if id := a.Pretend.Get(); id != "" {
+						if p := app.FindPerson(a.Folk.Get(), id); p != nil {
+							return locales.ChatPretendEmpty(relCode(p.Relation), p.Name)
+						}
+					}
+					return locales.ChatRoles(relCode(a.Rel.Get()), a.MeCode(), a.Whose())
+				}).Style(look.Muted, s.TextAlign(s.Center))
+				ui.Row().Style(look.Wrap, s.Justify(s.Center), s.MaxWidth(420), s.Margin(12, 0, 0, 0)).Children(func() {
+					for _, o := range openers() {
+						look.Act(look.Chip, o, "").OnClick(func() { a.Draft.Set(o); a.Send() })
+					}
+				})
 			})
 		})
 	}, func() {

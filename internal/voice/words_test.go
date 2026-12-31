@@ -16,9 +16,9 @@ func TestAIPrompts(t *testing.T) {
 		ps = append(ps, tone.Phrase{Word: fmt.Sprint("詞", i), Others: 3})
 	}
 	s := SkillPrompt(Brief{Profile: tone.Profile{Avoid: ps}})
-	_, after, ok := strings.Cut(s, "# AI 常用、但我幾乎不用的詞（每 1000 則，我／別人）\n")
+	_, after, ok := strings.Cut(s, "# AI 常用、但我幾乎不用的詞\n")
 	line, _, _ := strings.Cut(after, "\n")
-	if !ok || strings.Count(line, "／") != tone.MaxAvoid || !strings.Contains(s, "寫進「不要這樣」，依據") {
+	if !ok || strings.Count(line, "、") != tone.MaxAvoid-1 || strings.Contains(line, "／") || !strings.Contains(s, "寫進「不要這樣」，依據") {
 		t.Errorf("SkillPrompt 的清單不對：%q", line)
 	}
 	if s := SkillPrompt(Brief{}); strings.Contains(s, "幾乎不用的詞") {

@@ -21,12 +21,45 @@ import (
 
 // ---------- 猜猜看 ----------
 
+func byIndex(by string) int {
+	if by == core.ByFriend {
+		return 1
+	}
+	return 0
+}
+
+func indexBy(i int) string {
+	if i == 1 {
+		return core.ByFriend
+	}
+	return core.ByMe
+}
+
+func responderPills(a *app.App, onSwitch func(string)) {
+	at := ui.NewSignal(byIndex(a.QuizBy.Peek()))
+	ui.Watch(a.QuizBy.Get, func(now, _ string) {
+		if want := byIndex(now); at.Peek() != want {
+			at.Set(want)
+		}
+	})
+	ui.Watch(at.Get, func(now, prev int) {
+		if now == prev {
+			return
+		}
+		if want := indexBy(now); want != a.QuizBy.Peek() {
+			onSwitch(want)
+		}
+	})
+	look.Pills(at, locales.QuizByLabel(), []string{locales.QuizByMe(), locales.QuizByFriend()})
+}
+
 func QuizPage(a *app.App) {
 	ui.Column().Style(look.Rest, s.Width(s.Fill)).Children(func() {
 		ui.Dynamic(func() {
 			st := a.State.Get()
 			qs := st.Quiz()
 			i := a.QuizAt.Get()
+			by := a.QuizBy.Get()
 			switch {
 			case a.QuizBusy.Get():
 				quizIntro(a, locales.QuizMaking(), locales.QuizHalfMinute(), func() {
@@ -38,12 +71,21 @@ func QuizPage(a *app.App) {
 					batch = fmt.Sprint(n)
 				}
 				quizIntro(a, locales.QuizCanYou(), locales.QuizIntro(n, batch), func() {
+					ui.Column().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
+						responderPills(a, func(who string) { a.QuizBy.Set(who) })
+						ui.Text(func() string {
+							if a.QuizBy.Get() == core.ByFriend {
+								return locales.QuizFriendTip()
+							}
+							return locales.QuizSelfNote()
+						}).Style(look.Muted, s.FontSize(13), s.TextAlign(s.Center))
+					})
 					look.Act(look.Solid, locales.QuizBegin(), "").OnClick(func() { a.PrepareQuiz(false) })
 				})
 			case i >= len(qs):
-				score(a, st, qs)
+				score(a, st, qs, by)
 			default:
-				question(a, st, qs, i)
+				question(a, st, qs, i, by)
 			}
 		})
 	})
@@ -65,11 +107,11 @@ func quizIntro(a *app.App, name, text string, more func()) {
 }
 
 // track 是每一題的結果：橘色是被騙、灰色是答對。
-func track(st *app.Saved, qs []tone.Pair, at int) {
+func track(gs map[string]core.Guess, qs []tone.Pair, at int) {
 	ui.Row().Style(s.Gap(3), s.Width(s.Fill)).Children(func() {
 		for i, p := range qs {
 			c, name := look.Them, "none"
-			if g, ok := st.Guesses[p.ID]; ok && g.Right {
+			if g, ok := gs[p.ID]; ok && g.Right {
 				c, name = s.Palette.TextMuted, "right"
 			} else if ok {
 				c, name = look.MeText, "wrong"
@@ -81,7 +123,7 @@ func track(st *app.Saved, qs []tone.Pair, at int) {
 	})
 }
 
-func question(a *app.App, st *app.Saved, qs []tone.Pair, i int) {
+func question(a *app.App, st *app.Saved, qs []tone.Pair, i int, by string) {
 	p := qs[i]
 	in := s.Of()
 	if a.QuizSeen != p.ID { // 換題才滑進來，答完重畫時不動
@@ -94,7 +136,8 @@ func question(a *app.App, st *app.Saved, qs []tone.Pair, i int) {
 		seed = seed*31 + uint64(c)
 	}
 	first := rand.New(rand.NewPCG(seed, 9)).IntN(2)
-	g, answered := st.Guesses[p.ID]
+	gs := st.GuessesOf(by)
+	g, answered := gs[p.ID]
 	next := func() { a.QuizAt.Set(i + 1) }
 	a.Head(true, func() {
 		look.Avatar(p.Room, p.PartnerID, p.Partner, 32)
@@ -108,7 +151,15 @@ func question(a *app.App, st *app.Saved, qs []tone.Pair, i int) {
 	})
 	a.Sheet(true, func() {
 		privacy.OneCharReminder(a)
-		ui.Box().Style(s.Padding(14, 20, 0, 20), s.NoShrink(true)).Children(func() { track(st, qs, i) })
+		ui.Row().Style(s.Padding(10, 20, 0, 20), s.Gap(10), s.Align(s.Center), s.Wrap(true), s.NoShrink(true)).Children(func() {
+			responderPills(a, a.StartQuizAs)
+			if by == core.ByMe {
+				ui.Text(locales.QuizSelfNote()).Style(look.Muted, look.Tiny, look.Rest)
+			} else {
+				ui.Text(locales.QuizFriendTip()).Style(look.Muted, look.Tiny, look.Rest)
+			}
+		})
+		ui.Box().Style(s.Padding(10, 20, 0, 20), s.NoShrink(true)).Children(func() { track(gs, qs, i) })
 		mid := s.Of(s.Width(s.Fill), s.MaxWidth(680), s.AlignSelf(s.Center), s.Padding(20, 24))
 		// 上文一開始就停在最後面，要回的那一句一定看得到
 		talk, more := ui.NewScrollState(), ui.NewScrollState()
@@ -213,8 +264,13 @@ func question(a *app.App, st *app.Saved, qs []tone.Pair, i int) {
 	})
 }
 
-func score(a *app.App, st *app.Saved, qs []tone.Pair) {
-	n, fooled := st.Tally()
+func score(a *app.App, st *app.Saved, qs []tone.Pair, by string) {
+	meN, meFooled, frN, frFooled := st.TallySplit()
+	n, fooled := meN, meFooled
+	if by == core.ByFriend {
+		n, fooled = frN, frFooled
+	}
+	gs := st.GuessesOf(by)
 	a.Head(true, func() {
 		look.Heading(locales.QuizTitle(a.MeCode(), a.Whose()), locales.QuizTitleSub)
 		look.Act(look.Solid, locales.QuizGoChat(), "").OnClick(func() { a.Page.Set("chat") })
@@ -222,48 +278,105 @@ func score(a *app.App, st *app.Saved, qs []tone.Pair) {
 	a.Sheet(true, func() {
 		ui.ScrollView().Style(look.Rest).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(940), s.AlignSelf(s.Center), s.Padding(30, 32, 40, 32), s.Gap(26)).Children(func() {
-				// 次要的兩個按鈕放在分數下面：三個都擠標題列的話，英文小視窗的標題會被截掉
+				// 次要的按鈕放在分數下面：都擠標題列的話，英文小視窗的標題會被截掉
 				again := func() {
-					ui.Row().Style(s.Gap(8), s.Margin(10, 0, 0, 0)).Children(func() {
+					ui.Row().Style(s.Gap(8), s.Wrap(true), s.Margin(10, 0, 0, 0)).Children(func() {
+						if by == core.ByMe && frN < len(qs) {
+							look.Act(look.Plain, locales.QuizSwitchFriend(), "").OnClick(func() { a.StartQuizAs(core.ByFriend) })
+						} else if by == core.ByFriend && meN < len(qs) {
+							look.Act(look.Plain, locales.QuizSwitchMe(), "").OnClick(func() { a.StartQuizAs(core.ByMe) })
+						}
 						if st.Result.More {
 							look.Act(look.Plain, locales.QuizNewBatch(), "").Tooltip(locales.QuizNewBatchTip()).OnClick(a.NewQuestions)
 						}
 						look.Act(look.Plain, locales.QuizAiAgain(), "rotate-ccw").OnClick(func() { a.PrepareQuiz(false) })
 					})
 				}
-				ui.Column().Style(s.Gap(4)).Children(func() {
+				scoreLine := func(who string, cnt, fld int) string {
+					if who == core.ByFriend {
+						return locales.QuizScoreFriend(cnt, fmt.Sprint(cnt), fmt.Sprint(fld))
+					}
+					return locales.QuizScore(cnt, fmt.Sprint(cnt), fmt.Sprint(fld))
+				}
+				ui.Column().Style(s.Gap(10)).Children(func() {
 					about := locales.QuizBatch(map[bool]string{true: "yes", false: "other"}[st.Result.More], fmt.Sprint(st.BatchNo()))
 					ui.Text(about).Style(look.Muted, s.FontSize(13))
-					if n == 0 {
-						ui.Text(locales.QuizSkippedAll()).Style(look.H1)
+					if meN > 0 && frN > 0 {
+						ui.Row().Style(s.Gap(12), s.Wrap(true), s.Align(s.Stretch)).Children(func() {
+							for _, card := range []struct {
+								who      string
+								cnt, fld int
+							}{{core.ByFriend, frN, frFooled}, {core.ByMe, meN, meFooled}} {
+								active := by == card.who
+								ui.Column().Role(ui.RoleButton).Focusable().Label(locales.QuizScoreBy(card.who)).OnClick(func() { a.QuizBy.Set(card.who) }).
+									Style(s.Grow(1), s.Basis(0), s.MinWidth(220), s.Gap(4), s.Padding(14, 16), s.Radius(12), s.BorderWidth(1), look.Line, s.Background(look.Side), look.Press, look.Focus,
+										s.Hover(s.Background(look.Hover)), s.When(active, s.Of(s.BorderColor(s.Palette.Text)))).Children(func() {
+									ui.Text(locales.QuizScoreBy(card.who)).Style(look.Muted, look.Tiny, look.Bold)
+									ui.Text(scoreLine(card.who, card.cnt, card.fld)).Style(look.H1, s.FontSize(16))
+									if card.who == core.ByMe {
+										ui.Text(locales.QuizSelfNote()).Style(look.Muted, look.Tiny)
+									} else {
+										ui.Text(locales.QuizNotDoneCount(card.cnt, fmt.Sprint(card.cnt))).Style(look.Muted, look.Tiny)
+									}
+								})
+							}
+						})
+					} else if n == 0 {
+						if by == core.ByFriend {
+							ui.Text(locales.QuizSkippedAllFriend()).Style(look.H1)
+						} else {
+							ui.Text(locales.QuizSkippedAll()).Style(look.H1)
+						}
 						again()
 						return
+					} else {
+						ui.Text(locales.QuizScoreBy(by)).Style(look.Muted, look.Tiny, look.Bold)
+						ui.Text(scoreLine(by, n, fooled)).Style(look.H1, s.FontSize(24))
+						if by == core.ByMe {
+							ui.Text(locales.QuizSelfNote()).Style(look.Muted, s.FontSize(13))
+						}
 					}
-					ui.Text(locales.QuizScore(n, fmt.Sprint(n), fmt.Sprint(fooled))).Style(look.H1, s.FontSize(24))
-					msg := locales.QuizEasy()
-					switch pct := fooled * 100 / n; {
-					case n < 8:
-						msg = locales.QuizFew()
-					case pct >= 40:
-						msg = locales.QuizNearChance()
-					case pct >= 20:
-						msg = locales.QuizSomewhat()
+					if n > 0 {
+						msg := locales.QuizEasy()
+						if by == core.ByFriend {
+							msg = locales.QuizEasyFriend()
+						}
+						switch pct := fooled * 100 / n; {
+						case n < 8:
+							msg = locales.QuizFew()
+						case pct >= 40:
+							msg = locales.QuizNearChance()
+						case pct >= 20:
+							msg = locales.QuizSomewhat()
+						}
+						look.Para(msg).Style(look.Muted, s.FontSize(15))
 					}
-					look.Para(msg).Style(look.Muted, s.FontSize(15))
 					again()
 				})
-				track(st, qs, -1)
+				track(gs, qs, -1)
 				var rs []charts.Rank
 				for i, v := range st.Versions {
-					// 不同批題目的分數不能比；另一個帳號帶來的，考的是別的題目
-					if v.N >= 8 && v.T != st.Now && v.Of == "" && v.BatchNo() == st.BatchNo() {
-						rs = append(rs, charts.Rank{Name: locales.QuizVersion(fmt.Sprint(i + 1)), Me: float64(v.Fooled * 100 / v.N), Others: 50})
+					// 不同批題目的分數不能比；另一個帳號帶來的，考的是別的題目；自己跟朋友也不能混在一起比
+					if v.T == st.Now || v.Of != "" || v.BatchNo() != st.BatchNo() {
+						continue
+					}
+					vn, vf := v.N, v.Fooled
+					if by == core.ByFriend {
+						vn, vf = v.FriendN, v.FriendFooled
+					}
+					if vn >= 8 {
+						rs = append(rs, charts.Rank{Name: locales.QuizVersion(fmt.Sprint(i + 1)), Me: float64(vf * 100 / vn), Others: 50})
 					}
 				}
 				if len(rs) > 0 && n > 0 {
 					ui.Column().Children(func() {
 						sub := locales.QuizTrendSub()
-						if st.BatchNo() > 1 {
+						if by == core.ByFriend {
+							sub = locales.QuizTrendSubFriend()
+							if st.BatchNo() > 1 {
+								sub = locales.QuizTrendSubFriendBatch(fmt.Sprint(st.BatchNo()))
+							}
+						} else if st.BatchNo() > 1 {
 							sub = locales.QuizTrendSubBatch(fmt.Sprint(st.BatchNo()))
 						}
 						charts.Section(locales.QuizTrend(), sub)
@@ -280,7 +393,7 @@ func score(a *app.App, st *app.Saved, qs []tone.Pair) {
 						ui.Text(locales.QuizColResult()).Style(s.Width(resultWidth()), s.NoShrink(true))
 					})
 					for _, p := range qs {
-						g, ok := st.Guesses[p.ID]
+						g, ok := gs[p.ID]
 						ui.Row().Role(ui.RoleButton).Focusable().Label(locales.QuizSeeChat(p.Partner)).OnClick(func() { a.Full.Set(&p) }).
 							Style(s.Gap(16), s.Height(52), s.Align(s.Center), s.BorderWidth(0, 0, 1, 0), look.Line, s.Padding(0, 8), s.Hover(s.Background(look.Hover)), look.Press).Children(func() {
 							ui.Row().Style(who, s.Gap(10), s.Align(s.Center)).Children(func() {

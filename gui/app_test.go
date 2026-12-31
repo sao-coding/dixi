@@ -223,7 +223,8 @@ func TestWholeApp(t *testing.T) {
 	r.Wait("做好", func() bool { return r.Win.HasText("先傳一句試試") })
 	r.Wait("題目出好", func() bool { return !r.App.QuizBusy.Peek() && !r.App.Tune.Peek() })
 	sent, _ := os.ReadFile(log)
-	for _, bad := range []string{"火鍋", "大明", "0912", "測試本人"} {
+	// 人名不再自動擋（使用者自己遮的才擋，例如上面的「火鍋」）；電話這類聯絡方式和本人名字仍不能送出
+	for _, bad := range []string{"火鍋", "0912", "測試本人"} {
 		if strings.Contains(string(sent), bad) {
 			t.Errorf("送出去的內容有 %q", bad)
 		}
