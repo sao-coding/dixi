@@ -11,23 +11,22 @@ Dixi 是免安裝版：Windows 發 zip，Linux 發 tar.gz，解開後直接執�
 
 ## 發布（Release）
 
-`.github/workflows/release.yml`：推 `v*` 標籤時執行。
+用 release-please，跟 changeset 一樣是「一直開著的發版 PR」。
 
-1. 改 `mygo.json` 的 `version`，commit。改了什麼寫在 GitHub Releases，用英文，不另外放改版紀錄檔。
-2. 打標籤並推上去，標籤要跟 `mygo.json` 的版本一樣（不一樣會直接失敗）：
+1. commit 用 Conventional Commits 英文寫：`feat:` 升次版號、`fix:` 升修訂號（1.0 以前破壞性變更也只升次版號）。`chore`、`test`、`ci` 不會寫進改版紀錄。
+2. 每次合併進 `main`，`.github/workflows/release-please.yml` 就更新那個發版 PR：改 `mygo.json` 的 `version`、`.release-please-manifest.json`，照 commit 寫 `CHANGELOG.md`。不要手改 CHANGELOG。
+3. 要發版時合併發版 PR。release-please 會打標籤、建 Release，接著呼叫 `release.yml` 打包。
+4. `release.yml` 也可以手動執行（Actions → Release → Run workflow，填標籤），或推 `v*` 標籤觸發，標籤要跟 `mygo.json` 的版本一樣（不一樣會直接失敗）。
 
-   ```sh
-   git tag v0.1.0
-   git push origin v0.1.0
-   ```
+打包時流程會先確認有 Release（沒有就建草稿），再同時打包 Windows、Linux，上傳：
 
-3. 流程會先建一份草稿 Release，再同時打包 Windows、Linux，上傳：
-   - `dixi-<版本>-windows-amd64-portable.zip`
-   - `dixi-<版本>-linux-amd64-portable.tar.gz`
-   - 各自的 `SHA256SUMS-*.txt`
+- `dixi-<版本>-windows-amd64-portable.zip`
+- `dixi-<版本>-linux-amd64-portable.tar.gz`
+- 各自的 `SHA256SUMS-*.txt`
 
-   壓縮檔裡是 `Dixi/` 資料夾：主程式、`dixi-cli`、`dixi-voice-bin/`（匯出資料夾附帶的小程式）、授權檔和三份 README。
-4. 兩個平台都上傳成功後自動發布。任一平台失敗就停在草稿，可以在 Actions 重跑失敗的工作，成功後會接著發布。
+壓縮檔裡是 `Dixi/` 資料夾：主程式、`dixi-cli`、`dixi-voice-bin/`（匯出資料夾附帶的小程式）、授權檔和三份 README。
+
+兩個平台都上傳成功後自動發布。任一平台失敗就停在草稿，可以在 Actions 重跑失敗的工作，成功後會接著發布。
 
 ## 自動更新（還沒開）
 
