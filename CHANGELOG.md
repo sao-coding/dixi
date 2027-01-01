@@ -2,6 +2,13 @@
 
 All notable changes to Dixi are listed here. New entries are written by release-please from commit messages. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0](https://github.com/sao-coding/dixi/compare/v0.2.0...v0.3.0) (2027-01-01)
+
+
+### Added
+
+* **settings:** check GitHub for a new version and open its download page ([#4](https://github.com/sao-coding/dixi/issues/4)) ([e95a91c](https://github.com/sao-coding/dixi/commit/e95a91cb424e3ed836ff2f1d8dc82b37c5839ad6))
+
 ## [0.2.0](https://github.com/sao-coding/dixi/compare/v0.1.1...v0.2.0) (2027-01-01)
 
 

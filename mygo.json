@@ -2,7 +2,7 @@
   "name": "Dixi",
   "slug": "dixi",
   "identifier": "com.saocoding.dixi",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "buildCommand": "go run ./tools/cli",
   "out": "build",
   "i18n": {
