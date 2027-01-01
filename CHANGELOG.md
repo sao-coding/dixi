@@ -2,6 +2,18 @@
 
 All notable changes to Dixi are listed here. New entries are written by release-please from commit messages. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0](https://github.com/sao-coding/dixi/compare/v0.1.1...v0.2.0) (2027-01-01)
+
+
+### Added
+
+* rebuild the voice twin around real exchanges and code-side limits ([#1](https://github.com/sao-coding/dixi/issues/1)) ([9484e2c](https://github.com/sao-coding/dixi/commit/9484e2cb6345c7346c79a47bd3aa20d9d94f5281))
+
+
+### Documentation
+
+* add a clear download link and steps to the READMEs. ([9484e2c](https://github.com/sao-coding/dixi/commit/9484e2cb6345c7346c79a47bd3aa20d9d94f5281))
+
 ## [0.1.1] - 2026-12-29
 
 ### Added
@@ -20,4 +32,3 @@ All notable changes to Dixi are listed here. New entries are written by release-
 ## [0.1.0] - 2026-12-29
 
 First public release.
-
