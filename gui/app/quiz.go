@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"maps"
 
 	"dixi/gui/say"
 	"dixi/internal/core"
@@ -15,12 +14,22 @@ import (
 func (a *App) firstUnanswered() int {
 	s := a.State.Peek()
 	q := s.Quiz()
+	gs := s.GuessesOf(a.QuizBy.Peek())
 	for i, p := range q {
-		if _, ok := s.Guesses[p.ID]; !ok {
+		if _, ok := gs[p.ID]; !ok {
 			return i
 		}
 	}
 	return len(q)
+}
+
+// StartQuizAs 切換作答者並跳到該作答者第一題還沒答的地方。
+func (a *App) StartQuizAs(by string) {
+	if by != core.ByFriend {
+		by = core.ByMe
+	}
+	a.QuizBy.Set(by)
+	a.QuizAt.Set(a.firstUnanswered())
 }
 
 // PrepareQuiz 請 AI 回答考題。check 是接著在背景自動檢查、改得更像。
@@ -84,12 +93,8 @@ func (a *App) NewQuestions() {
 
 func (a *App) Guess(id string, right bool) {
 	a.Calm()
+	by := a.QuizBy.Peek()
 	a.Edit(func(s *Saved) {
-		g := maps.Clone(s.Guesses)
-		if g == nil {
-			g = map[string]Guess{}
-		}
-		g[id] = Guess{Right: right}
-		s.Guesses = g
+		s.RecordGuess(id, by, right)
 	})
 }

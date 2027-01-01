@@ -10,7 +10,6 @@ import (
 	"syscall"
 
 	"dixi/gui/say"
-	"dixi/internal/core"
 	"dixi/locales"
 
 	"github.com/egoist/mygo"
@@ -36,7 +35,7 @@ var Saving sync.WaitGroup
 // SkillFolder 是技能資料夾的名字，跟成品檔頭寫的名稱一致。
 func (a *App) SkillFolder() string { return "dixi-" + a.Settings.Peek().FileName() }
 
-// ExportSkillFolder 讓使用者選一個資料夾，在裡面建好技能資料夾。裡面已經有東西就先問過。
+// ExportSkillFolder 讓使用者選一個資料夾，在裡面建好語氣分身資料夾。裡面已經有東西就先問過。
 func (a *App) ExportSkillFolder() {
 	st, name := a.State.Peek(), a.SkillFolder()
 	Saving.Go(func() {
@@ -48,11 +47,14 @@ func (a *App) ExportSkillFolder() {
 		dir := filepath.Join(p, name)
 		a.Post(func() {
 			write := func() {
-				err := os.MkdirAll(dir, 0o755)
-				if err == nil {
-					err = core.ExportSkill(st, dir)
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					a.Saved(dir, err)
+					return
 				}
-				a.Saved(dir, err)
+				Saving.Go(func() {
+					_, err := a.Core.ExportPack(st, dir)
+					a.Saved(dir, err)
+				})
 			}
 			if old, _ := os.ReadDir(dir); len(old) > 0 {
 				a.Sure.Set(&Confirm{Title: locales.FileOverwrite(), Yes: locales.FileOverwriteYes(), Danger: true, Do: write,

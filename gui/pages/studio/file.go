@@ -67,7 +67,12 @@ func versions(a *app.App) {
 	ui.Show(a.Tune.Get, func() {
 		ui.Column().Style(s.Gap(8)).Children(func() {
 			ui.ProgressBar(-1.0).Label(locales.FileChecking())
-			ui.Text(locales.FileCheckingSub()).Style(look.Muted, s.FontSize(13))
+			ui.Text(func() string {
+				if step := a.TuneStep.Get(); step != "" {
+					return step
+				}
+				return locales.FileCheckingSub()
+			}).Style(look.Muted, s.FontSize(13))
 		})
 	})
 	ui.Column().Children(func() {
@@ -149,10 +154,6 @@ func ExportDialog(a *app.App, box, right s.Attr) {
 			})
 		}
 		ui.Column().Style(s.Gap(8)).Children(func() {
-			row("SKILL.md", locales.FileSkillText(), func() {
-				text := privacy.Outgoing(a, a.State.Peek().Skill) // 內容在主執行緒先拿好，背景只管寫
-				a.SaveAs("SKILL.md", func(p string) error { return writeFile(p, text) })
-			})
 			row(locales.FileFolder(), locales.FileFolderText(a.SkillFolder()), a.ExportSkillFolder)
 			row(locales.FilePlain(), locales.FilePlainText(), func() {
 				text := voice.SystemPrompt(privacy.Outgoing(a, a.State.Peek().Skill))

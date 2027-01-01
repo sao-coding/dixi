@@ -39,8 +39,11 @@ func MateHead(name, unit, other string) {
 }
 
 // Metric 是一項比較：左邊說這是什麼，右邊是圖。
-func Metric(name, what string, draw func(*ui.Animated)) {
-	k := look.Grow()
+func Metric(name, what string, draw func(*ui.Animated)) { MetricAt(0, name, what, draw) }
+
+// MetricAt 同 Metric；print 大於 0 是畫進長圖，不等捲到才長出來。
+func MetricAt(print float32, name, what string, draw func(*ui.Animated)) {
+	k := GrowIn(print)
 	look.WhenSeen(ui.Row().Style(s.Gap(24), s.Align(s.Center), s.Padding(13, 0), s.BorderWidth(1, 0, 0, 0), look.Line).Children(func() {
 		ui.Column().Style(s.Width(MateLeft), s.NoShrink(true), s.Gap(1)).Children(func() {
 			ui.Text(name).Style(s.FontWeight(s.Medium), look.One)
@@ -116,8 +119,8 @@ func RulerMarks(ms []Mark, unit string) {
 		}
 		if i == len(ms)-1 {
 			m.Text += unit
-		} else if say.Lang() != "zh-Hant" && i == len(ms)-2 && m.At > 0.79 && len(unit) > 3 {
-			continue // 加了單位的最後一格比較寬，倒數第二格太靠右會疊在一起
+		} else if i == len(ms)-2 && m.At > 0.79 && unit != "" {
+			continue // 加了單位的最後一格比較寬，倒數第二格太靠右會疊在一起；長圖比較窄，中文也會
 		}
 		ui.Text(m.Text).Style(at)
 	}

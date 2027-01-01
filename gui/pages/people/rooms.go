@@ -11,9 +11,9 @@ import (
 	"dixi/gui/cards"
 	"dixi/gui/charts"
 	"dixi/gui/look"
+	"dixi/gui/parts"
 	"dixi/gui/say"
 	"dixi/internal/chat"
-	"dixi/internal/lang"
 	"dixi/internal/store"
 	"dixi/internal/tone"
 	"dixi/locales"
@@ -140,7 +140,7 @@ var roomCols = []personCol{
 		if p.Mine < fewWords {
 			return "—"
 		}
-		return cellChars(p.Len)
+		return parts.CellChars(p.Len)
 	}},
 }
 
@@ -217,14 +217,14 @@ func roomLine(p *tone.Person, usual tone.Usual, than string) string {
 	if p.Speakers > 1 {
 		who = locales.RoomOfPeople(say.Headcount(p.Speakers), who)
 	}
-	if p.Mine >= minCompare && usual.N >= minCompare {
+	if p.Mine >= parts.MinCompare && usual.N >= parts.MinCompare {
 		ratio := math.Log(max(p.Len, 0.1)/max(usual.Len, 0.1)) / math.Log(1.25)
 		switch {
 		case ratio >= 1:
 			return locales.RoomLonger(who, than)
 		case ratio <= -1:
 			return locales.RoomShorter(who, than)
-		case say.WithThem(p) < minCompare:
+		case say.WithThem(p) < parts.MinCompare:
 		case p.Burst-usual.Burst >= 10:
 			return locales.RoomMoreBurst(who, than)
 		case usual.Burst-p.Burst >= 10:
@@ -234,7 +234,7 @@ func roomLine(p *tone.Person, usual tone.Usual, than string) string {
 	return locales.RoomShareOf(who, strings.TrimSuffix(say.ShareText(p.Share()), "%"))
 }
 
-const minCompare = 50 // 兩邊都至少幾則才比，跟 tone 一樣
+// 兩邊都至少幾則才比，跟 tone 一樣
 
 func roomBody(a *app.App, p *tone.Person, past *ui.Signal[*app.Past]) {
 	var usual tone.Usual
@@ -255,7 +255,7 @@ func roomBody(a *app.App, p *tone.Person, past *ui.Signal[*app.Past]) {
 	if p.Mine > 0 {
 		ui.Column().Children(func() { talkers(p) })
 		roomRankings(a, past)
-		roomDiffs(p, usual, solo1)
+		parts.RoomDiffs(p, usual, parts.Solo, 0)
 		mateHours(a, p)
 	}
 	mateWords(a, []wordSet{{locales.RoomOurs(), p.Mate.Ours, true}, {locales.RoomMine(), p.Mate.Mine, true}, {locales.RoomTheirs(), p.Mate.Theirs, false}})
@@ -299,76 +299,6 @@ func talkers(p *tone.Person) {
 		c.Sub = locales.RoomSpoke(say.Headcount(p.Speakers))
 	}
 	c.Draw()
-}
-
-// meSoft 是平常的你。一樣是你，所以是淡一點的橘色，不是別人的灰色。
-var meSoft = s.LightDark(s.Hex(look.LightC["me"]).Alpha(0.38), s.Hex(look.DarkC["meText"]).Alpha(0.42))
-
-// versusWhat 是拿你的什麼時候來比：標題，和圖例上的名稱。用到才取字。
-type versusWhat struct {
-	title, name, here func() string
-	code              string // them 是跟某個人講話
-}
-
-var (
-	solo1     = versusWhat{locales.RoomVsSolo, locales.RoomUsual, locales.RoomHere, "here"}
-	elsewhere = versusWhat{locales.RoomVsElse, locales.RoomElse, locales.RoomHere, "here"}
-	withThem  = versusWhat{locales.RoomVsThem, locales.RoomUsual, locales.RoomWithThem, "them"}
-)
-
-// roomDiffs 是你在這裡，跟你平常一對一或在其他頻道講話差在哪。
-func roomDiffs(p *tone.Person, usual tone.Usual, than versusWhat) {
-	if usual.N < minCompare {
-		return // 沒有一對一可以比
-	}
-	ui.Column().Children(func() {
-		ui.Row().Style(s.Gap(16), s.Align(s.End), s.Padding(0, 0, 10, 0)).Children(func() {
-			ui.Text(than.title()).Style(look.Rest, look.H2)
-			if p.Mine >= minCompare {
-				ui.Row().Style(s.Gap(16), s.Align(s.Center), look.Muted, look.Tiny).Children(func() {
-					for _, x := range []struct {
-						name string
-						c    s.Color
-					}{{than.here(), look.MeText}, {than.name(), meSoft}} {
-						ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-							ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(x.c))
-							ui.Text(x.name)
-						})
-					}
-				})
-			}
-		})
-		if p.Mine < minCompare {
-			look.Para(locales.RoomTooFewHere(than.code, fmt.Sprint(p.Mine), fmt.Sprint(minCompare))).Style(look.Muted)
-			return
-		}
-		row := func(name, what string, here, solo, top float64, ticks []charts.Mark, unit string, show func(float64) string) {
-			charts.Metric(name, what, func(k *ui.Animated) {
-				charts.Lane(true, show(here), func() { charts.Strip(k, here, top, look.Me) })
-				charts.Lane(false, show(solo), func() { charts.Strip(k, solo, top, meSoft) })
-				charts.Ruler(ticks, unit)
-			})
-		}
-		top, ticks := charts.Scale(max(p.Len, usual.Len), math.Inf(1))
-		row(locales.RoomLenName(), locales.RoomLenWhat(), p.Len, usual.Len, top, ticks, locales.UnitCharsAxis(), cellChars)
-		if say.WithThem(p) >= minCompare && usual.Burst > 0 { // 只有你說的話，不知道中間有沒有人插話
-			row(locales.RoomBurstName(), locales.RoomBurstWhat(), p.Burst, usual.Burst, 100, []charts.Mark{{At: 0, Text: "0"}, {At: 0.5, Text: "50%"}, {At: 1, Text: "100%"}}, "", say.Pct)
-		}
-		rows := []tone.Rate{{ID: lang.Emoji, Name: "emoji", Me: p.Emoji, Others: usual.Emoji}}
-		for _, d := range p.Mate.Diffs {
-			if d.ID != lang.Emoji && len(rows) < 5 {
-				rows = append(rows, d)
-			}
-		}
-		most := 0.0
-		for _, d := range rows {
-			most = max(most, d.Me, d.Others)
-		}
-		top, ticks = charts.Scale(most, 100)
-		for _, d := range rows {
-			row(habitTitle(d), locales.RoomPer100(), d.Me, d.Others, top, ticks, locales.UnitMsgsAxis(), barMsgs)
-		}
-	})
 }
 
 // drop 是整個群組都不算。

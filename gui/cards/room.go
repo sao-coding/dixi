@@ -11,6 +11,7 @@ import (
 	"dixi/gui/app"
 	"dixi/gui/charts"
 	"dixi/gui/look"
+	"dixi/gui/parts"
 	"dixi/gui/say"
 	"dixi/internal/tone"
 	"dixi/locales"
@@ -33,6 +34,26 @@ type roomView struct {
 	years   bool
 	compact int
 	alias   map[string]string
+	ranks   *tone.Ranks
+	usual   tone.Usual
+	all     bool
+}
+
+// opts 是共用段落要的：名單要不要全列、名字要不要換成代號。
+func (v *roomView) opts() parts.Opts {
+	o := parts.Opts{Print: v.print, All: v.all}
+	if v.mask {
+		o.Name = v.memberName
+	}
+	return o
+}
+
+// where 是頁面上說法的代號：group 或 server。
+func (v *roomView) where() string {
+	if v.card.Server {
+		return "server"
+	}
+	return "group"
 }
 
 func (v *roomView) roomName() string {
@@ -115,6 +136,18 @@ func (v *roomView) draw() {
 	}
 	if v.card.Spree != nil || v.card.BestDayN > 0 {
 		part(v.spree)
+	}
+	if r := v.ranks; r != nil && !v.card.OnlyMe {
+		if t := r.Topics; t != nil && len(t.ByCount) > 0 {
+			part(func() { parts.TopicCountRank(t, v.opts()) })
+			part(func() { parts.TopicRateRank(t, v.opts()) })
+		}
+		part(func() { parts.NightOwls(r, v.opts()) })
+		part(func() { parts.Lurkers(r, v.where(), v.opts()) })
+		part(func() { parts.Answers(r, v.opts()) })
+	}
+	if v.usual.N >= parts.MinCompare {
+		part(func() { parts.RoomDiffs(v.person, v.usual, parts.Solo, v.print) })
 	}
 	part(v.words)
 }
@@ -221,8 +254,10 @@ func (v *roomView) channels() {
 	if len(cs) == 0 {
 		return
 	}
-	const maxChannels = 5
-	shown := cs[:min(len(cs), maxChannels)]
+	shown := cs[:min(len(cs), parts.TopRows)]
+	if v.all {
+		shown = cs
+	}
 	totalMine := 0
 	for _, c := range cs {
 		totalMine += c.Mine
@@ -291,8 +326,11 @@ func (v *roomView) talkers() {
 	c := charts.TopList{
 		What:  locales.CardEachSaid(),
 		Unit:  locales.UnitMsgsAxis(),
-		Top:   5,
+		Top:   parts.TopRows,
 		Print: v.print,
+	}
+	if v.all {
+		c.Top = len(talk)
 	}
 	for i, t := range talk {
 		name := v.memberName(t.Name, t.Me)
@@ -373,6 +411,7 @@ func (v *roomView) topics() {
 			charts.Ruler([]charts.Mark{{At: 0, Text: "0"}, {At: 0.5, Text: "50%"}, {At: 1, Text: "100%"}}, "")
 		})
 	}
+	parts.TopicWait(t, v.print)
 
 	if t.Mine.Answered > 0 || t.Others.Answered > 0 {
 		note := ""
@@ -418,10 +457,11 @@ func (v *roomView) words() {
 }
 
 // roomImage 把群組或 Discord 伺服器畫成直式分享長圖，並裁掉底部多餘背景。
-func roomImage(a *app.App, p *tone.Person, rc tone.RoomCard, mask, members, years, dark bool) *image.RGBA {
+func roomImage(a *app.App, k *app.RoomShot, mask, members, years, all, dark bool) *image.RGBA {
+	p, rc := k.Person, k.Card
 	const pad = 36
 	return RenderFitLongCard(dark, func(compact int) {
-		(&roomView{a: a, person: p, card: rc, print: YearW - pad*2, mask: mask, members: members, years: years, compact: compact}).draw()
+		(&roomView{a: a, person: p, card: rc, print: YearW - pad*2, mask: mask, members: members, years: years, compact: compact, ranks: k.Ranks, usual: k.Usual, all: all}).draw()
 		kind := "plain"
 		if mask {
 			kind = "room"
@@ -444,8 +484,24 @@ func ShootRoom(a *app.App, p *tone.Person, k *app.RoomShot) {
 			a.Err.Set(locales.ServerRecordFail(say.Err(err)))
 			return
 		}
+		st := a.State.Peek()
+		var ranks *tone.Ranks
+		if !rc.OnlyMe && st.Result != nil {
+			if ranks, err = a.Core.Ranks(st.Target, p.ID, st.Result.Since); err != nil {
+				a.Err.Set(locales.ServerRecordFail(say.Err(err)))
+				return
+			}
+		}
+		var usual tone.Usual
+		if st.Result != nil {
+			if r := st.Result.Rel[tone.Solo]; r != nil {
+				usual = r.Stats.Usual
+			}
+		}
 		k = &app.RoomShot{
 			Person: p, Card: rc,
+			Ranks: ranks, Usual: usual,
+			All:     ui.NewSignal(false),
 			Mask:    ui.NewSignal(false),
 			Members: ui.NewSignal(true),
 			Years:   ui.NewSignal(false),
@@ -457,7 +513,7 @@ func ShootRoom(a *app.App, p *tone.Person, k *app.RoomShot) {
 		return
 	}
 	a.C.Post(func() {
-		k.Img = roomImage(a, k.Person, k.Card, k.Mask.Peek(), k.Members.Peek(), k.Years.Peek(), k.Dark.Peek())
+		k.Img = roomImage(a, k, k.Mask.Peek(), k.Members.Peek(), k.Years.Peek(), k.All.Peek(), k.Dark.Peek())
 		k.Bmp.Set(ui.NewBitmap(k.Img))
 		a.RoomShot.Set(k)
 	})
@@ -482,8 +538,11 @@ func RoomShotDialog(a *app.App) {
 				if hasYears {
 					ui.Checkbox(k.Years, locales.CardAddYears())
 				}
+				ui.Checkbox(k.All, locales.CardAllRows())
 				ui.Checkbox(k.Dark, locales.CardDark())
-				ui.Watch(func() string { return fmt.Sprint(k.Mask.Get(), k.Members.Get(), k.Years.Get(), k.Dark.Get()) }, func(_, _ string) { ShootRoom(a, k.Person, k) })
+				ui.Watch(func() string {
+					return fmt.Sprint(k.Mask.Get(), k.Members.Get(), k.Years.Get(), k.All.Get(), k.Dark.Get())
+				}, func(_, _ string) { ShootRoom(a, k.Person, k) })
 			},
 			Note: func() string {
 				if k.Mask.Get() {

@@ -130,7 +130,7 @@ func allText(ms []chat.Msg) bool {
 	return true
 }
 
-// Dropped 記下各種原因排除了幾組，給畫面和測試看。
+// Dropped 記下各種原因排除了幾組，給畫面和測試看。Private 現在只算含聯絡方式（網址、email、@帳號、長數字、門牌）的。
 type Dropped struct {
 	Media, Long, Private, Short int
 	MediaBy                     [chat.NumPics]int `json:"mediaBy,omitempty"`
@@ -151,18 +151,18 @@ func droppedPic(r, p turn) chat.Pic {
 	return best
 }
 
-func pairsOf(lp *lang.Pack, c *chat.Conv, names *chat.Names, since int64, drop *Dropped) []Pair {
+func pairsOf(lp *lang.Pack, c *chat.Conv, _ *chat.Names, since int64, drop *Dropped) []Pair {
 	if c.OnlyMe {
 		return nil
 	}
 	ts := turnsOf(c)
 	var out []Pair
-	// 同一輪話是好幾組對話的上文，有沒有個資只查一次
+	// 同一輪話是好幾組對話的上文，有沒有聯絡方式只查一次
 	seen := make([]int8, len(ts))
-	private := func(k int, text string) bool {
+	contact := func(k int, text string) bool {
 		if seen[k] == 0 {
 			seen[k] = 1
-			if names.Private(text) {
+			if chat.Contact(text) {
 				seen[k] = 2
 			}
 		}
@@ -194,16 +194,16 @@ func pairsOf(lp *lang.Pack, c *chat.Conv, names *chat.Names, since int64, drop *
 			drop.Long++
 			continue
 		}
-		if private(i, strings.Join(reply, "\n")) || private(q, strings.Join(texts(p.msgs), "\n")) {
+		if contact(i, strings.Join(reply, "\n")) || contact(q, strings.Join(texts(p.msgs), "\n")) {
 			drop.Private++
 			continue
 		}
-		// 往前補上文；碰到個資或太長就停在那裡，不把整組丟掉。
+		// 往前補上文；碰到聯絡方式或太長就停在那裡，不把整組丟掉。
 		// 回的是更早的一則時，中間別人插進來的話不放進去。
 		from, size := q, chat.RuneLen(strings.Join(texts(p.msgs), ""))
 		for k := q - 1; k >= 0 && q-k < maxTurns && ts[k].session == r.session; k-- {
 			t := strings.Join(texts(ts[k].msgs), "\n")
-			if size += chat.RuneLen(t); size > maxContext || private(k, t) {
+			if size += chat.RuneLen(t); size > maxContext || contact(k, t) {
 				break
 			}
 			from = k

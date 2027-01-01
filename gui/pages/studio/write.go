@@ -219,11 +219,11 @@ func sendPen(a *app.App, skip string, versus bool) {
 		}
 		recall := ""
 		if set.Recall {
-			ps, err := a.Core.Recall(st, job.Msg.Text, 5)
+			near, plain, err := a.Core.Recall(st, job.Msg.Text, "", 5, 10)
 			if err != nil {
 				log.Print(err) // 找不到參考就照常寫
 			}
-			recall = voice.GhostRecallText(ps, st.Masks)
+			recall = voice.GhostRecallText(near, plain, st.Masks)
 		}
 		msg := recall + voice.GhostMessage(job.Msg, st.Masks)
 		if sess == nil {

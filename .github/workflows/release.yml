@@ -59,12 +59,12 @@ jobs:
           mkdir -p "$PKG" release-assets
           if [ "$GOOS_TARGET" = "windows" ]; then
             cp build/$TARGET/Dixi.exe build/$TARGET/dixi-cli.exe build/$TARGET/icon.png "$PKG/"
-            cp -r build/$TARGET/licenses "$PKG/"
+            cp -r build/$TARGET/licenses build/$TARGET/dixi-voice-bin "$PKG/"
             cp LICENSE README.md README.zh-TW.md README.zh-CN.md "$PKG/"
             (cd dist && zip -r "../release-assets/dixi-${VERSION}-${TARGET}-portable.zip" Dixi)
           else
             cp build/$TARGET/dixi build/$TARGET/dixi-cli build/$TARGET/icon.png "$PKG/"
-            cp -r build/$TARGET/licenses "$PKG/"
+            cp -r build/$TARGET/licenses build/$TARGET/dixi-voice-bin "$PKG/"
             cp LICENSE README.md README.zh-TW.md README.zh-CN.md "$PKG/"
             (cd dist && tar -czf "../release-assets/dixi-${VERSION}-${TARGET}-portable.tar.gz" Dixi)
           fi

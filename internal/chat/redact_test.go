@@ -31,6 +31,26 @@ func TestPrivateBothScripts(t *testing.T) {
 	}
 }
 
+func TestContactVsPrivate(t *testing.T) {
+	n := NewNames()
+	n.Add("王大明")
+	for _, s := range []string{"https://example.com", "a@b.com", "@someone", "0912345678", "０９１２３４５６７８", "中正路 88 號", "中正路上"} {
+		if !Contact(s) || !n.Private(s) {
+			t.Errorf("聯絡方式 %q 應該同時被 Contact 與 Private 擋下", s)
+		}
+	}
+	for _, s := range []string{"我跟大明去吃飯", "王大明來了", "我昨天去醫院看醫生", "忘記密碼了", "今天天氣不錯"} {
+		if Contact(s) {
+			t.Errorf("非聯絡方式 %q 不該被 Contact 擋下", s)
+		}
+	}
+	for _, s := range []string{"我跟大明去吃飯", "我昨天去醫院看醫生", "忘記密碼了"} {
+		if !n.Private(s) {
+			t.Errorf("挑詞用的 Private 仍應擋下 %q", s)
+		}
+	}
+}
+
 func TestSuspectsBothScripts(t *testing.T) {
 	for _, x := range []string{"王老师", "陈学长", "林学姐", "复旦大学", "实验小学", "虹桥车站"} {
 		if got := Suspects([]string{x}); !slices.ContainsFunc(got, func(w string) bool { return strings.Contains(x, w) }) {

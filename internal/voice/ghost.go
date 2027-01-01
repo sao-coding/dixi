@@ -173,15 +173,25 @@ func GhostPrompt(p Pen, history []GhostMsg, first string) string {
 }
 
 // GhostRecallText 把找到的過去訊息寫成代筆時的語氣參考。
-func GhostRecallText(ps []tone.Pair, ms []chat.Mask) string {
-	if len(ps) == 0 {
+// near 是跟這次主題相近的，plain 是平常隨機挑的往來，兩段分開標標題。
+// 跟 package voice 其他給 AI 看的文字一樣，不隨介面語言翻譯。
+func GhostRecallText(near, plain []tone.Pair, ms []chat.Mask) string {
+	if len(near) == 0 && len(plain) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("（參考：本人以前聊到類似的事是這樣說的。只用來抓語氣和用字，內容不要搬進成品，也不要提到這段。\n")
-	for _, p := range ps {
-		fmt.Fprintf(&b, "- %s\n", chat.ApplyMasks(strings.Join(p.Reply, "／"), ms))
+	b.WriteString("（參考：下面是本人以前的訊息。只用來抓語氣和用字，內容不要搬進成品，也不要提到這段。\n")
+	write := func(title string, ps []tone.Pair) {
+		if len(ps) == 0 {
+			return
+		}
+		b.WriteString(title + "\n")
+		for _, p := range ps {
+			fmt.Fprintf(&b, "- %s\n", chat.ApplyMasks(strings.Join(p.Reply, "／"), ms))
+		}
 	}
+	write("相近的：", near)
+	write("平常的：", plain)
 	b.WriteString("）\n")
 	return b.String()
 }

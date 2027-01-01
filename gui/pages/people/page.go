@@ -12,6 +12,7 @@ import (
 	"dixi/gui/charts"
 	"dixi/gui/look"
 	"dixi/gui/pages/privacy"
+	"dixi/gui/parts"
 	"dixi/gui/say"
 	"dixi/internal/chat"
 	"dixi/internal/store"
@@ -36,7 +37,7 @@ var personCols = []personCol{
 		}
 		return cellMsgs(p.Theirs)
 	}},
-	{locales.PeopleColLen, locales.PeopleColLenWhat, func(p tone.Person) float64 { return p.Len }, func(p tone.Person) string { return cellChars(p.Len) }},
+	{locales.PeopleColLen, locales.PeopleColLenWhat, func(p tone.Person) float64 { return p.Len }, func(p tone.Person) string { return parts.CellChars(p.Len) }},
 	{locales.PeopleColBurst, locales.PeopleColBurstWhat, func(p tone.Person) float64 {
 		if say.WithThem(&p) == 0 {
 			return -1
@@ -257,35 +258,12 @@ func commas(xs []string) (out string) {
 	return out
 }
 
-// msgsN 是「12.5 則」這種平均值，剛好 1 的時候英文是單數。
-func msgsN(v float64) string {
-	n := 2
-	if v == 1 {
-		n = 1
-	}
-	return locales.UnitMsgs(n, say.Num(v))
-}
-
 // 表格和條子右邊的格子很窄，英文只寫數字（單位在標題、說明或刻度上）。
 func cellMsgs(n int) string {
 	if say.English() {
 		return strings.TrimSpace(say.Thousands(n))
 	}
 	return thousandsMsgs(n)
-}
-
-func cellChars(v float64) string {
-	if say.English() {
-		return say.Num(v)
-	}
-	return locales.UnitChars(say.Num(v))
-}
-
-func barMsgs(v float64) string {
-	if say.English() {
-		return say.Num(v)
-	}
-	return msgsN(v)
 }
 
 // thousandsMsgs 是「1.2 萬 則」，表格和名單用。

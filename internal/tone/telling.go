@@ -86,7 +86,7 @@ func tellings(convs []*chat.Conv, names *chat.Names, o Options, pl *plan) []Tell
 	return out
 }
 
-func tellingsOf(c *chat.Conv, names *chat.Names, asked map[string]bool, pl *plan) (out []Telling) {
+func tellingsOf(c *chat.Conv, _ *chat.Names, asked map[string]bool, pl *plan) (out []Telling) {
 	lp := pl.lp
 	ts := turnsOf(c)
 	quiz := map[string]bool{} // 出過題的那幾段對話，AI 不能先看到
@@ -120,8 +120,7 @@ func tellingsOf(c *chat.Conv, names *chat.Names, asked map[string]bool, pl *plan
 		if tier == LevelNone || ms[0].T < pl.since || isTest(t.session) || quiz[t.session] {
 			continue
 		}
-		run, sick := []string{}, false
-		var best []string
+		var run, best []string
 		done := func() {
 			if len(strings.Join(run, "")) > len(strings.Join(best, "")) {
 				best = run
@@ -131,15 +130,13 @@ func tellingsOf(c *chat.Conv, names *chat.Names, asked map[string]bool, pl *plan
 		for _, m := range ms {
 			switch {
 			case m.Kind != chat.Text:
-			case chat.SensitiveRE.MatchString(m.Text): // 整段都跟敏感的事有關，不能只拿掉那一句
-				sick = true
-			case names.Private(m.Text): // 有名字、電話、網址的那一則不要，從那裡斷開
+			case chat.Contact(m.Text): // 有電話、網址、地址這類聯絡方式的那一則不要，從那裡斷開
 				done()
 			default:
 				run = append(run, m.Text)
 			}
 		}
-		if done(); sick || len(best) == 0 {
+		if done(); len(best) == 0 {
 			continue
 		}
 		n, keep := 0, 0

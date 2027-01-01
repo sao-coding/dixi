@@ -314,7 +314,7 @@ func TestKitPrint(t *testing.T) {
 	cal, line, top, rep := fakeYear(true), fakeMonths(105), fakeTop(), fakeReplies()
 	line.Flags, line.Height = fakeFlags()[:3], 120
 	top.Top, rep.Top = 4, 3
-	cal.Print, line.print, top.Print, rep.print = w-64, w-64, w-64, w-64
+	cal.Print, line.print, top.Print, rep.Print = w-64, w-64, w-64, w-64
 	img := ui.Render(func() {
 		ui.Themed(dark).Style(s.Width(w), s.Height(h), s.Padding(32), s.Gap(30)).Children(func() {
 			for _, f := range []func(){cal.Draw, line.Draw, top.Draw, rep.Draw} {

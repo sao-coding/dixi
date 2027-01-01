@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -35,21 +36,22 @@ type Phrase struct {
 }
 
 type Profile struct {
-	Mine        int       `json:"mine"`   // 統計了我的幾則訊息
-	People      int       `json:"people"` // 和幾個人比較
-	Len, LenOth int       // 一則訊息字數的中位數
-	Len90       int       // 九成訊息不超過幾個字
-	Burst       float64   `json:"burst"` // 一次連發兩則以上的百分比
-	Laugh       int       `json:"laugh"` // 「哈」通常幾個
-	Rates       []Rate    `json:"rates"`
-	Emoji       []string  `json:"emoji"`
-	Phrases     []Phrase  `json:"phrases"`
-	Openers     []Phrase  `json:"openers"`         // 回話時的開頭，每 100 次幾次
-	AskBack     float64   `json:"askBack"`         // 被問問題時先反問的百分比
-	Pics        []Rate    `json:"pics"`            // 每 100 則有幾則是貼圖、照片這些
-	Group       int       `json:"group"`           // Mine 裡有幾則是在群組說的
-	ByLen       []LenRate `json:"byLen,omitempty"` // 標點和語助詞按字數分三檔
-	Avoid       []Phrase  `json:"avoid,omitempty"` // AI 愛用、我幾乎不用的詞，每 1000 則
+	Mine        int         `json:"mine"`   // 統計了我的幾則訊息
+	People      int         `json:"people"` // 和幾個人比較
+	Len, LenOth int         // 一則訊息字數的中位數
+	Len90       int         // 九成訊息不超過幾個字
+	Burst       float64     `json:"burst"` // 一次連發兩則以上的百分比
+	Laugh       int         `json:"laugh"` // 「哈」通常幾個
+	Rates       []Rate      `json:"rates"`
+	Emoji       []string    `json:"emoji"`
+	Phrases     []Phrase    `json:"phrases"`
+	Openers     []Phrase    `json:"openers"`         // 回話時的開頭，每 100 次幾次
+	AskBack     float64     `json:"askBack"`         // 被問問題時先反問的百分比
+	Pics        []Rate      `json:"pics"`            // 每 100 則有幾則是貼圖、照片這些
+	Group       int         `json:"group"`           // Mine 裡有幾則是在群組說的
+	ByLen       []LenRate   `json:"byLen,omitempty"` // 標點和語助詞按字數分三檔
+	Avoid       []Phrase    `json:"avoid,omitempty"` // AI 愛用、我幾乎不用的詞，每 1000 則
+	Ends        []HabitStat `json:"ends,omitempty"`  // 每項習慣的次數、信賴區間和兩端判定
 }
 
 // parallel 把 n 件不相干的事分給幾個核心同時做。
@@ -299,6 +301,7 @@ func buildProfileWith(lp *lang.Pack, convs [][]*chat.Conv, groups []*chat.Conv, 
 		p.Rates = append(p.Rates, Rate{f.ID, f.Name, round1(me[i]), round1(sum[i] / float64(max(1, len(others))))})
 	}
 	p.ByLen = byLength(lp, mine, wm)
+	p.Ends = buildEnds(lp, mine)
 	p.Avoid = avoidOf(lp, mineClean, wm, theirsClean, wt, names)
 	p.Laugh = middle(laughs, .5)
 	for e := range emoji {
@@ -497,29 +500,61 @@ func until(lib *chat.Library) int64 {
 	return at
 }
 
-// Pairs 找出所有能用的對話，分成給 AI 學的和拿來出題的。
-func Pairs(lib *chat.Library, o Options) (train, test []Pair, since int64, drop Dropped) {
+// Split 是把所有能用的對話以整段對話為單位切成的三份：
+// Train 給 AI 學，Valid 留作驗證（不給 AI 當範例，也不進考試），Test 只給猜題。
+type Split struct {
+	Train []Pair
+	Valid []Pair
+	Test  []Pair
+	Since int64
+	Drop  Dropped
+}
+
+// isValid：一整段對話固定歸在驗證這一邊，跟考題（isTest）不重疊。
+// isTest 佔 n%10 < 2（約兩成），這裡取 n%20 的 2、3、4（約一成五），學習用約六成五。
+func isValid(session string) bool {
+	n, _ := strconv.ParseInt(chat.Hash("split|" + session)[:6], 16, 64)
+	r := n % 20
+	return r >= 2 && r < 5
+}
+
+// Pairs 找出所有能用的對話，分成學習用、驗證用和拿來出題的三份。
+func Pairs(lib *chat.Library, o Options) Split {
 	p := planOf(lib, o)
-	train, test, drop = pairs(lib, o, p)
-	return train, test, p.since, drop
+	sp := pairs(lib, o, p)
+	sp.Since = p.since
+	return sp
 }
 
 // pairs 只拿有採用的年份，每一組記著是哪一檔，挑範例時偏向核心。
-func pairs(lib *chat.Library, o Options, pl *plan) (train, test []Pair, drop Dropped) {
+func pairs(lib *chat.Library, o Options, pl *plan) Split {
+	var train, valid, test []Pair
 	var thin []Pair // 前文比較少的題目，不夠時才用
+	var drop Dropped
 	cs := usable(lib, o)
 	got, lost := make([][]Pair, len(cs)), make([]Dropped, len(cs))
 	skip := NewSkip(lib, o)
 	parallel(len(cs), func(i int) { got[i] = pairsOf(pl.lp, cs[i], lib.Names, pl.since, &lost[i]) })
 	// 出過題的對話整段固定在考題這一邊。重新匯入後對話切的段落可能不一樣，不能只靠 isTest
+	// 使用者釘選或上次選中的範例，若剛好落在驗證邊，整段留在學習邊（不蓋過考題或出過題的）。
 	ids, asked := map[string]bool{}, map[string]bool{}
 	for _, id := range o.Asked {
 		ids[id] = true
+	}
+	keepIDs, kept := map[string]bool{}, map[string]bool{}
+	for _, id := range o.Pins {
+		keepIDs[id] = true
+	}
+	for _, id := range o.Examples {
+		keepIDs[id] = true
 	}
 	for _, ps := range got {
 		for _, p := range ps {
 			if ids[p.ID] {
 				asked[p.session] = true
+			}
+			if keepIDs[p.ID] && !o.SkipPairs[p.ID] {
+				kept[p.session] = true
 			}
 		}
 	}
@@ -533,19 +568,23 @@ func pairs(lib *chat.Library, o Options, pl *plan) (train, test []Pair, drop Dro
 			p.asked = asked[p.session]
 			switch {
 			case o.SkipPairs[p.ID] || p.tier == LevelNone || !skip.Example(&p):
-			case !p.asked && !isTest(p.session):
-				train = append(train, p)
-			case len(p.Context) >= 3:
-				test = append(test, p)
+			case p.asked || isTest(p.session):
+				if len(p.Context) >= 3 {
+					test = append(test, p)
+				} else {
+					thin = append(thin, p)
+				}
+			case isValid(p.session) && !kept[p.session]:
+				valid = append(valid, p)
 			default:
-				thin = append(thin, p)
+				train = append(train, p)
 			}
 		}
 	}
 	if len(test) < NumQuestions {
 		test = append(test, thin...)
 	}
-	return train, test, drop
+	return Split{Train: train, Valid: valid, Test: test, Drop: drop}
 }
 
 // allowed 是使用者沒有說不要的對話，包含關掉的頻道。
@@ -609,9 +648,10 @@ func Analyze(lib *chat.Library, o Options) (*Result, error) {
 	if pl.since == math.MaxInt64 {
 		return nil, errors.New("每一年都設成不採用了，至少留一年才能做")
 	}
-	train, test, drop := pairs(lib, o, pl)
+	sp := pairs(lib, o, pl)
+	train, test, drop := sp.Train, sp.Test, sp.Drop
 	since := pl.since
-	res.Since, res.Dropped, res.Usable = since, drop, len(train)+len(test)
+	res.Since, res.Dropped, res.Usable = since, drop, len(train)+len(sp.Valid)+len(test)
 	res.Lang = pl.lp.ID
 	res.Years, res.Note = pl.years, pl.note
 	o.levels = pl.levels

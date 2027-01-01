@@ -3,8 +3,10 @@ package voice
 import (
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"sort"
 	"strings"
@@ -19,6 +21,26 @@ type Index struct {
 	post  map[string][]int
 	size  []int
 	avg   float64
+	med   int // 本人回覆字數中位數，用來挑「平淡」的往來
+}
+
+// replyLen 算本人回覆的總字數（不含每則前後空白）。
+func replyLen(p tone.Pair) int {
+	n := 0
+	for _, m := range p.Reply {
+		n += chat.RuneLen(strings.TrimSpace(m))
+	}
+	return n
+}
+
+// Seed 用一句話的內容雜湊產生穩定的隨機種子，讓同一句重算結果一樣。
+func Seed(they string) *rand.Rand {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(they))
+	s1 := h.Sum64()
+	_, _ = h.Write([]byte("|mix"))
+	s2 := h.Sum64()
+	return rand.New(rand.NewPCG(s1, s2))
 }
 
 // bits 把一句話拆成中文兩字片段和英文單字。
@@ -45,6 +67,7 @@ func bits(s string) []string {
 func NewIndex(pairs []tone.Pair) *Index {
 	x := &Index{pairs: pairs, post: map[string][]int{}}
 	total := 0
+	lens := make([]int, 0, len(pairs))
 	for i, p := range pairs {
 		bs := bits(strings.Join(p.Context[len(p.Context)-1].Msgs, " "))
 		for _, b := range bs {
@@ -52,9 +75,23 @@ func NewIndex(pairs []tone.Pair) *Index {
 		}
 		x.size = append(x.size, len(bs))
 		total += len(bs)
+		lens = append(lens, replyLen(p))
 	}
 	x.avg = max(float64(total)/float64(max(1, len(pairs))), 1)
+	if len(lens) > 0 {
+		sort.Ints(lens)
+		x.med = lens[len(lens)/2]
+	}
 	return x
+}
+
+// isPlain 判斷這段往來算不算「平淡」：本人回覆總字數落在全體中位數附近，
+// 下限 max(2, med/2)、上限 max(12, med*2)，排除太短（單字敷衍）和太長（長篇說明）。
+func (x *Index) isPlain(p tone.Pair) bool {
+	n := replyLen(p)
+	lo := max(2, x.med/2)
+	hi := max(12, x.med*2)
+	return n >= lo && n <= hi
 }
 
 // Find 回傳最像的 n 段（BM25）。沒有真的像的就不硬湊。
@@ -86,7 +123,10 @@ func (x *Index) Find(they string, n int) []tone.Pair {
 		if score[ids[a]] != score[ids[b]] {
 			return score[ids[a]] > score[ids[b]]
 		}
-		return x.pairs[ids[a]].T > x.pairs[ids[b]].T
+		if x.pairs[ids[a]].T != x.pairs[ids[b]].T {
+			return x.pairs[ids[a]].T > x.pairs[ids[b]].T
+		}
+		return x.pairs[ids[a]].ID < x.pairs[ids[b]].ID
 	})
 	var out []tone.Pair
 	seen := map[string]bool{}
@@ -101,16 +141,101 @@ func (x *Index) Find(they string, n int) []tone.Pair {
 	return out
 }
 
+// Mix 先用 Find 找 near 則相近的往來，再從同一種關係隨機挑 plain 則「平淡」往來（不重複、排除已選與太長太短）。
+// 回傳把兩段接在一起的清單（相近的在前、平常的在後）。要分開加標題請用 MixSplit。
+func (x *Index) Mix(they, rel string, near, plain int, r *rand.Rand) []tone.Pair {
+	like, calm := x.MixSplit(they, rel, near, plain, r)
+	return append(like, calm...)
+}
+
+// MixSplit 跟 Mix 相同，但分開回傳「相近的」和「平常的」兩段，讓 RecallText 可以各加標題。
+//
+// 「平淡」用簡單規則：本人回覆總字數在全體中位數附近（見 isPlain），排除太短或太長。
+// 優先挑同一種關係（rel 為空時不限）；同關係不夠 plain 則時，再用其他關係裡平淡的往來補齊。
+// r 為 nil 時用 they 的內容雜湊當隨機種子。
+func (x *Index) MixSplit(they, rel string, near, plain int, r *rand.Rand) (like, calm []tone.Pair) {
+	if x == nil || len(x.pairs) == 0 {
+		return nil, nil
+	}
+	if near > 0 {
+		like = x.Find(they, near)
+	}
+	if plain <= 0 {
+		return like, nil
+	}
+	if r == nil {
+		r = Seed(they)
+	}
+	seenID := make(map[string]bool, len(like)+plain)
+	seenReply := make(map[string]bool, len(like)+plain)
+	mark := func(p tone.Pair) {
+		if p.ID != "" {
+			seenID[p.ID] = true
+		}
+		seenReply[strings.Join(p.Reply, "|")] = true
+	}
+	dup := func(p tone.Pair) bool {
+		return p.ID != "" && seenID[p.ID] || seenReply[strings.Join(p.Reply, "|")]
+	}
+	for _, p := range like {
+		mark(p)
+	}
+	var same, other []int
+	for i, p := range x.pairs {
+		if dup(p) || !x.isPlain(p) {
+			continue
+		}
+		pRel := p.Relation
+		if pRel == "" {
+			pRel = chat.Friend
+		}
+		if rel == "" || pRel == rel {
+			same = append(same, i)
+		} else {
+			other = append(other, i)
+		}
+	}
+	pick := func(ids []int) {
+		r.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
+		for _, i := range ids {
+			if len(calm) >= plain {
+				return
+			}
+			p := x.pairs[i]
+			if dup(p) {
+				continue
+			}
+			mark(p)
+			calm = append(calm, p)
+		}
+	}
+	pick(same)
+	if len(calm) < plain {
+		pick(other)
+	}
+	return like, calm
+}
+
 // RecallText 把找到的過去回覆寫成給 AI 的參考，放在這句話前面。
-func RecallText(ps []tone.Pair, ms []chat.Mask) string {
-	if len(ps) == 0 {
+// near 是跟對方說法相近的往來，plain 是同關係隨機挑的平常往來，兩段分開標標題。
+// 跟 package voice 其他給 AI 看的文字一樣，不隨介面語言翻譯。
+func RecallText(near, plain []tone.Pair, ms []chat.Mask) string {
+	if len(near) == 0 && len(plain) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("（參考：你以前遇到類似的話是這樣回的。學語氣就好，內容不要照搬，也不要提到這段。\n")
-	for _, p := range ps {
-		fmt.Fprintf(&b, "對方：%s\n你：%s\n", chat.ApplyMasks(strings.Join(p.Context[len(p.Context)-1].Msgs, "／"), ms), chat.ApplyMasks(strings.Join(p.Reply, "／"), ms))
+	b.WriteString("（參考：下面是你以前的對話。學語氣就好，內容不要照搬，也不要提到這段。\n")
+	write := func(title string, ps []tone.Pair) {
+		if len(ps) == 0 {
+			return
+		}
+		b.WriteString(title + "\n")
+		for _, p := range ps {
+			fmt.Fprintf(&b, "對方：%s\n你：%s\n", chat.ApplyMasks(strings.Join(p.Context[len(p.Context)-1].Msgs, "／"), ms), chat.ApplyMasks(strings.Join(p.Reply, "／"), ms))
+		}
 	}
+	write("相近的往來：", near)
+	write("平常的往來：", plain)
 	b.WriteString("）\n")
 	return b.String()
 }

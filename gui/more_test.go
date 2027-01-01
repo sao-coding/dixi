@@ -16,6 +16,7 @@ import (
 	"dixi/internal/core"
 	"dixi/internal/tone"
 	"dixi/internal/tonetest"
+	"dixi/internal/voice"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -89,10 +90,26 @@ func TestImprove(t *testing.T) {
 	r.Shot("32-chat-family")
 	sent, _ = os.ReadFile(log)
 	last := string(sent[strings.LastIndex(string(sent), "接下來你就是"):])
-	if !strings.Contains(last, "跟家人聊天") || !strings.Contains(last, "你以前遇到類似的話是這樣回的") || !strings.HasSuffix(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(last), "=====")), "那火鍋怎樣") {
-		t.Errorf("送出的內容不對：%s", last[max(0, len(last)-600):])
+	body := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(last), "====="))
+	sh, err := r.App.Core.Shape(r.App.State.Peek())
+	if err != nil {
+		t.Fatalf("拿形狀表失敗：%v", err)
 	}
-	for _, bad := range []string{"大明", "0912", "測試本人"} {
+	wantCap := voice.CapText(sh.Draw(chat.Family, voice.Seed("那火鍋怎樣")), r.App.State.Peek().WritingLang())
+	if wantCap == "" {
+		t.Fatal("預期會抽出聊天上限提示")
+	}
+	wantSuffix := "那火鍋怎樣\n（" + wantCap + "）"
+	if !strings.Contains(last, "跟家人聊天") || !strings.Contains(last, "下面是你以前的對話") || !strings.HasSuffix(body, wantSuffix) {
+		t.Errorf("送出的內容不對（預期結尾 %q）：%s", wantSuffix, last[max(0, len(last)-600):])
+	}
+	for _, forbid := range []string{"至少", "最少"} {
+		if strings.Contains(wantCap, forbid) {
+			t.Errorf("上限提示不該有下限字眼 %q：%s", forbid, wantCap)
+		}
+	}
+	// 人名不再自動擋，只有使用者自己遮的字才擋；電話和本人名字仍不能送出
+	for _, bad := range []string{"0912", "測試本人"} {
 		if strings.Contains(string(sent), bad) {
 			t.Errorf("送出去的內容有 %q", bad)
 		}

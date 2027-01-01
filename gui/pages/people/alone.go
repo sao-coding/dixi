@@ -7,6 +7,7 @@ import (
 	"dixi/gui/app"
 	"dixi/gui/charts"
 	"dixi/gui/look"
+	"dixi/gui/parts"
 	"dixi/gui/say"
 	"dixi/internal/tone"
 	"dixi/locales"
@@ -66,16 +67,16 @@ func aloneBody(a *app.App, p *tone.Person) {
 	aloneNote(a, p.Room)
 	olderLine(a, p.Older)
 	aloneMonths(a, p)
-	usual, than, words := tone.Usual{}, withThem, locales.MateMine
+	usual, than, words := tone.Usual{}, parts.WithThem, locales.MateMine
 	if r := a.State.Peek().Result; r.Rel[tone.Solo] != nil {
 		usual = r.Rel[tone.Solo].Stats.Usual
 	} else if r.Stats.Rooms == 0 {
 		usual = r.Stats.Usual
 	}
 	if p.Room {
-		than, words = solo1, locales.RoomMine
+		than, words = parts.Solo, locales.RoomMine
 	}
-	roomDiffs(p, usual, than)
+	parts.RoomDiffs(p, usual, than, 0)
 	mateHours(a, p)
 	mateWords(a, []wordSet{{words(), slices.Concat(p.Mate.Ours, p.Mate.Mine), true}})
 }

@@ -42,7 +42,10 @@ type PairShot struct {
 type RoomShot struct {
 	Person                     *tone.Person
 	Card                       tone.RoomCard
+	Ranks                      *tone.Ranks // 排行；只有你的紀錄、或還沒算好是 nil
+	Usual                      tone.Usual  // 你平常一對一的樣子，拿來比
 	Mask, Members, Years, Dark *ui.Signal[bool]
+	All                        *ui.Signal[bool] // 名單全部列出
 	Img                        *image.RGBA
 	Bmp                        *ui.Signal[*ui.Bitmap]
 }

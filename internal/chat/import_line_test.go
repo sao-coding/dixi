@@ -295,8 +295,7 @@ func TestLineUntil(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, _, n, _ := tone.Pairs(lib, tone.Options{Years: 2})
-		return n
+		return tone.Pairs(lib, tone.Options{Years: 2}).Since
 	}
 	lib, _ := chat.Load([]string{d}, nil, nil)
 	last := int64(0)

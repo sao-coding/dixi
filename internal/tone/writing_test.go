@@ -38,7 +38,7 @@ func TestTellings(t *testing.T) {
 	joined := false
 	for _, x := range w.Tellings {
 		all := strings.Join(x.Msgs, "\n")
-		for _, no := range []string{tonetest.TellerSaid, "醫", tonetest.TellerPlace, "嗯嗯", "在幹嘛"} {
+		for _, no := range []string{tonetest.TellerSaid, tonetest.TellerPlace, "嗯嗯", "在幹嘛"} {
 			if strings.Contains(all, no) {
 				t.Errorf("不該有「%s」：%s", no, all)
 			}

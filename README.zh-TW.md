@@ -13,6 +13,8 @@ Dixi 讀你自己的聊天紀錄，算出你實際上怎麼講話，做成一份
 
 介面有繁體中文、简体中文和英文，分析以中文聊天為主。
 
+**[⬇ 下載最新版](https://github.com/sao-coding/dixi/releases/latest)**：Windows 選 `windows-amd64-portable.zip`，Linux 選 `linux-amd64-portable.tar.gz`。免安裝，步驟看[下載與使用](#下載與使用)。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/habits-zh-Hant-dark.png">
   <img src="docs/images/habits-zh-Hant-light.png" alt="說話習慣的「用字」分頁，比較你和別人每種習慣各有多常出現">
@@ -103,11 +105,15 @@ Dixi 讀你自己的聊天紀錄，算出你實際上怎麼講話，做成一份
 
 ## 下載與使用
 
-Dixi 免安裝。
+Dixi 免安裝，也不用註冊帳號。
 
-1. 到 Releases 頁面下載你系統用的壓縮檔。
-2. 解壓縮到可以寫入的資料夾，例如桌面或隨身碟。不要放進 `Program Files`。
-3. 打開 `Dixi.exe`（Windows）或 `dixi`（Linux）。
+1. 打開[最新版下載頁](https://github.com/sao-coding/dixi/releases/latest)，往下捲到 **Assets**，點檔名下載：
+   - Windows：`dixi-版本-windows-amd64-portable.zip`
+   - Linux：`dixi-版本-linux-amd64-portable.tar.gz`
+   - `SHA256SUMS` 開頭的檔案是拿來核對下載有沒有損壞的，一般不用下載。
+2. 在下載的檔案上按右鍵 →「解壓縮全部」，放到桌面或隨身碟這類可以寫入的地方。不要放進 `Program Files`。
+3. 打開資料夾裡的 `Dixi.exe`（Windows）或 `dixi`（Linux）。
+4. Windows 如果跳出藍色的「Windows 已保護您的電腦」，按「其他資訊」→「仍要執行」。這是因為程式還沒有付費的程式碼簽章，不是中毒。
 
 Dixi 存的所有東西（資料庫、設定、語氣檔、紀錄檔）都放在程式旁邊的 `Dixi-data` 資料夾。要換電腦，整個資料夾帶走；不要了，整個刪掉。AI 工具的登入是那些工具自己的，不會跟著資料夾走。
 
@@ -137,7 +143,7 @@ Dixi 本身不附模型，也不需要 API key。它用下面其中一個指令�
 
 **怎麼過濾。**
 
-- 從紀錄裡挑對話時，含有 Dixi 認得的人名、電話或長串數字、連結、電子郵件、地址、敏感話題（密碼、金錢、健康、性等）的會略過。
+- 從紀錄裡挑對話時，含有電話或長串數字、連結、電子郵件、@帳號、地址等聯絡方式的會略過；不會自動判斷人名或敏感話題，不想給 AI 看的可以自己標。
 - 不送對方的名字，群組成員用代號。你標過的關係（朋友、家人等）會一起送。
 - 可以自己加要遮的字，送給 AI 的內容和匯出的語氣檔都會換成代號。
 - 標成私密的人完全不分析、不送出。

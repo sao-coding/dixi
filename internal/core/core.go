@@ -37,10 +37,13 @@ type Core struct {
 	used   time.Time     // 上次用到 lib 的時候
 	idle   *time.Timer   // 太久沒用就放掉 lib，見 rest
 	pool   struct {
-		key   string
-		train []tone.Pair
-		test  []tone.Pair
-		index *voice.Index
+		key      string
+		train    []tone.Pair
+		valid    []tone.Pair
+		test     []tone.Pair
+		index    *voice.Index
+		shape    tone.Shape
+		hasShape bool
 	}
 
 	review sync.Mutex // 一次只算一份回顧。要在 data 之前拿
@@ -325,7 +328,8 @@ func (c *Core) library() (*chat.Library, error) {
 // drop 放掉讀出來的紀錄。呼叫的人要先拿著 data。
 func (c *Core) drop() {
 	c.lib = nil
-	c.pool.key, c.pool.train, c.pool.test, c.pool.index = "", nil, nil, nil
+	c.pool.key, c.pool.train, c.pool.valid, c.pool.test, c.pool.index = "", nil, nil, nil, nil
+	c.pool.shape, c.pool.hasShape = tone.Shape{}, false
 }
 
 // stale 讓讀出來的紀錄作廢。呼叫的人要先拿著 data；正在算的人算完會發現，再重算一次。
@@ -515,19 +519,49 @@ func (c *Core) pairs(s *State) error {
 	}
 	now, set := *s, c.Settings()
 	c.Carry(&now)
-	key := fmt.Sprintf("%s|%v|%v|%s|%s|%v", now.Target, now.SkipPeople, now.SkipPairs, set.yearKey(), set.tagKey(), now.asked()) // map 印出來會照鍵排序
+	o := now.options()
+	key := fmt.Sprintf("%s|%v|%v|%s|%s|%v|%v|%v", now.Target, now.SkipPeople, now.SkipPairs, set.yearKey(), set.tagKey(), now.asked(), o.Pins, o.Examples) // map 印出來會照鍵排序
 	if c.pool.key == key {
 		return nil
 	}
 	if now.Target != "" {
 		lib = lib.As(now.Target)
 	}
-	o := now.options()
 	set.when(&o, now.Target)
 	c.Settings().tags(&o)
-	c.pool.train, c.pool.test, _, _ = tone.Pairs(lib, o)
+	sp := tone.Pairs(lib, o)
+	c.pool.train, c.pool.valid, c.pool.test = sp.Train, sp.Valid, sp.Test
 	c.pool.key, c.pool.index = key, nil
+	c.pool.shape, c.pool.hasShape = tone.Shape{}, false
 	return nil
+}
+
+// Shape 回傳用學習那份往來算出來的回覆形狀表，跟 pool 一起快取。
+func (c *Core) Shape(s *State) (tone.Shape, error) {
+	c.data.Lock()
+	defer c.data.Unlock()
+	if err := c.pairs(s); err != nil {
+		return tone.Shape{}, err
+	}
+	if !c.pool.hasShape {
+		c.pool.shape = tone.ShapeOf(c.pool.train)
+		c.pool.hasShape = true
+	}
+	sh := c.pool.shape
+	if sh.ByRel != nil {
+		sh.ByRel = maps.Clone(sh.ByRel)
+	}
+	return sh, nil
+}
+
+// Valid 回傳驗證用的對話（不給 AI 當範例，也不進考試）。
+func (c *Core) Valid(s *State) ([]tone.Pair, error) {
+	c.data.Lock()
+	defer c.data.Unlock()
+	if err := c.pairs(s); err != nil {
+		return nil, err
+	}
+	return slices.Clone(c.pool.valid), nil
 }
 
 // Search 在所有能給 AI 學的對話裡找，拿來自己加範例。
@@ -544,17 +578,19 @@ func (c *Core) Search(s *State, q string, n int) ([]tone.Pair, error) {
 	return ps, nil
 }
 
-// Recall 找出對方說類似的話時，以前是怎麼回的。
-func (c *Core) Recall(s *State, they string, n int) ([]tone.Pair, error) {
+// Recall 找出對方說類似的話時以前怎麼回，並混入同一種關係裡隨機挑的平常往來。
+// 隨機種子取自 they 的內容雜湊，所以同一句重算會拿到一樣的結果。
+func (c *Core) Recall(s *State, they, rel string, near, plain int) (like, calm []tone.Pair, err error) {
 	c.data.Lock()
 	defer c.data.Unlock()
 	if err := c.pairs(s); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if c.pool.index == nil {
 		c.pool.index = voice.NewIndex(c.pool.train)
 	}
-	return c.pool.index.Find(they, n), nil
+	like, calm = c.pool.index.MixSplit(they, rel, near, plain, voice.Seed(they))
+	return like, calm, nil
 }
 
 // ---------- 人物 ----------

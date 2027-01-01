@@ -45,7 +45,7 @@ func TestRest(t *testing.T) {
 	if c.rest(); c.lib != lib {
 		t.Fatal("剛用過就放掉了")
 	}
-	if _, err := c.Recall(s, "在嗎", 3); err != nil {
+	if _, _, err := c.Recall(s, "在嗎", "", 3, 10); err != nil {
 		t.Fatal(err)
 	}
 	c.used = time.Now().Add(-2 * restAfter)

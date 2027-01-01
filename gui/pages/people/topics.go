@@ -7,6 +7,7 @@ import (
 	"dixi/gui/app"
 	"dixi/gui/charts"
 	"dixi/gui/look"
+	"dixi/gui/parts"
 	"dixi/gui/say"
 	"dixi/internal/tone"
 	"dixi/locales"
@@ -38,10 +39,10 @@ func topicsSection(a *app.App, r *tone.Ranks, where string) {
 		topicCompare(a, t)
 	})
 	if len(t.ByCount) > 0 {
-		ui.Column().Children(func() { topicCountRank(t) })
+		ui.Column().Children(func() { parts.TopicCountRank(t, parts.Opts{}) })
 	}
 	if len(t.ByCount) > 0 {
-		ui.Column().Children(func() { topicRateRank(t) })
+		ui.Column().Children(func() { parts.TopicRateRank(t, parts.Opts{}) })
 	}
 	if t.Mine.N > 0 {
 		ui.Column().Children(func() { coldTopics(a, t) })
@@ -55,7 +56,7 @@ func topicCompare(a *app.App, t *tone.Topics) {
 	}
 	charts.Metric(locales.TopicOpens(), locales.TopicOpensWhat(), func(k *ui.Animated) {
 		top, ticks := charts.Scale(max(float64(t.Mine.N), otherOpen), math.Inf(1))
-		charts.Versus(k, float64(t.Mine.N), otherOpen, top, func(v float64) string { return topicTimes(v) })
+		charts.Versus(k, float64(t.Mine.N), otherOpen, top, func(v float64) string { return parts.TopicTimes(v) })
 		charts.Ruler(ticks, locales.TopicAxisTimes())
 	})
 
@@ -73,20 +74,7 @@ func topicCompare(a *app.App, t *tone.Topics) {
 		})
 	}
 
-	if t.Mine.WaitSec >= 0 || t.Others.WaitSec >= 0 {
-		maxWait := float64(max(t.Mine.WaitSec, t.Others.WaitSec, 1))
-		charts.Metric(locales.TopicWait(), locales.TopicWaitWhat(), func(k *ui.Animated) {
-			if maxWait >= 120 {
-				topMin, ticks := charts.Scale(maxWait/60, float64(max(t.ReplyMax, 1)))
-				charts.Versus(k, float64(t.Mine.WaitSec), float64(t.Others.WaitSec), topMin*60, func(v float64) string { return say.Span(int(v)) })
-				charts.Ruler(ticks, locales.TopicAxisMin())
-			} else {
-				top, ticks := charts.Scale(maxWait, 120)
-				charts.Versus(k, float64(t.Mine.WaitSec), float64(t.Others.WaitSec), top, func(v float64) string { return say.Span(int(v)) })
-				charts.Ruler(ticks, locales.TopicAxisSec())
-			}
-		})
-	}
+	parts.TopicWait(t, 0)
 
 	if t.Mine.Answered > 0 || t.Others.Answered > 0 {
 		note := ""
@@ -100,67 +88,6 @@ func topicCompare(a *app.App, t *tone.Topics) {
 		}
 		ui.Text(note).Style(look.Muted, s.FontSize(13), s.Padding(10, 0, 0, 0), s.BorderWidth(1, 0, 0, 0), look.Line)
 	}
-}
-
-// topicTimes 是「3 次」。平均值剛好是 1 的時候英文是單數。
-func topicTimes(v float64) string {
-	n := 2
-	if v == 1 {
-		n = 1
-	}
-	return locales.TopicTimes(n, say.Commas(v))
-}
-
-func topicCountRank(t *tone.Topics) {
-	first := t.ByCount[0]
-	c := charts.TopList{
-		Title: locales.TopicCountTitle(say.YouOr(first.Me), say.Brief(say.MemberName(first.Name, first.Me)), say.TimesOf(first.N)),
-		What:  locales.TopicCountWhat(),
-		Show:  topicTimes,
-		Top:   5,
-	}
-	for _, w := range t.ByCount[:min(len(t.ByCount), manyRows)] {
-		note := locales.TopicNobody()
-		if w.Answered > 0 {
-			// 英文的小字放不下「times」「messages」兩次，只寫數字
-			times, got := say.TimesOf(w.Answered), msgsN(w.Replies)
-			if say.English() {
-				times, got = say.Commas(float64(w.Answered)), say.Num(w.Replies)
-			}
-			note = locales.TopicNote(times, got)
-		}
-		c.Rows = append(c.Rows, charts.TopRow{ID: w.Name, Name: say.MemberName(w.Name, w.Me), V: float64(w.N), Mine: w.Me, Note: note})
-	}
-	if len(t.ByCount) > manyRows {
-		c.More = locales.TopicCountMore(fmt.Sprint(manyRows))
-	}
-	c.Draw()
-}
-
-func topicRateRank(t *tone.Topics) {
-	if len(t.ByRate) == 0 {
-		charts.Section(locales.TopicRateNone(), locales.TopicRateNoneWhat(fmt.Sprint(tone.MinTopicRank)))
-		return
-	}
-	first := t.ByRate[0]
-	c := charts.TopList{
-		Title: locales.TopicRateTitle(say.YouOr(first.Me), say.Brief(say.MemberName(first.Name, first.Me)), say.Pct(first.Rate())),
-		Sub:   locales.TopicRateSub(fmt.Sprint(tone.MinTopicRank)),
-		What:  locales.TopicRateWhat2(),
-		Show:  say.Pct,
-		Top:   5,
-	}
-	for _, w := range t.ByRate[:min(len(t.ByRate), manyRows)] {
-		note := locales.TopicRatio(say.Commas(float64(w.Answered)), say.Commas(float64(w.N)))
-		if w.WaitSec >= 0 {
-			note += "・" + locales.TopicAfter(say.Span(w.WaitSec))
-		}
-		c.Rows = append(c.Rows, charts.TopRow{ID: w.Name, Name: say.MemberName(w.Name, w.Me), V: w.Rate(), Mine: w.Me, Note: note})
-	}
-	if len(t.ByRate) > manyRows {
-		c.More = locales.TopicRateMore(fmt.Sprint(manyRows))
-	}
-	c.Draw()
 }
 
 func coldTopics(a *app.App, t *tone.Topics) {

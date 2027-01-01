@@ -17,6 +17,7 @@ import (
 	"dixi/gui/say"
 	"dixi/internal/ai"
 	"dixi/internal/chat"
+	"dixi/internal/core"
 	"dixi/internal/tone"
 	"dixi/internal/voice"
 	"dixi/locales"
@@ -53,6 +54,9 @@ func dialogs(a *app.App) {
 			use.Maker(), model, a.MeCode(), a.Whose()))
 		if a.Settings.Peek().Recall {
 			look.Para(locales.AiRecallOn())
+		}
+		if !set.NoCheck {
+			look.Para(locales.AiBuildRounds(fmt.Sprint(core.BuildMinCalls), fmt.Sprint(core.BuildMaxCalls))).Style(look.Muted)
 		}
 		look.Para(locales.AiAvoided()).Style(look.Muted)
 		habits.HabitCard(a)

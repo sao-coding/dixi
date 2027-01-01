@@ -70,7 +70,13 @@ func (r *Rig) Click(s string) {
 
 func (r *Rig) Wait(what string, ok func() bool) {
 	r.Helper()
-	for end := time.Now().Add(8 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+	r.WaitUpTo(8*time.Second, what, ok)
+}
+
+// WaitUpTo 跟 Wait 一樣，只是可以等比較久：整套建檔這種一次問 AI 很多輪的流程，電腦忙的時候 8 秒不夠。
+func (r *Rig) WaitUpTo(d time.Duration, what string, ok func() bool) {
+	r.Helper()
+	for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 		if r.Win.Frame(); ok() {
 			r.Win.Advance(300 * time.Millisecond)
 			return

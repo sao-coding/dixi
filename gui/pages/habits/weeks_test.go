@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"dixi/gui/guitest"
+	"dixi/gui/say"
 	"dixi/internal/chat"
 	"dixi/internal/tonetest"
+	"dixi/locales"
 )
 
 // 做人格分清楚對象：可能是另一半的提示、略過的長文、講話差很多的幾週、設定開關。
@@ -40,24 +42,27 @@ func TestPersonaPage(t *testing.T) {
 
 	r.App.Tab.Set(0)
 	r.Win.Advance(400 * time.Millisecond)
+	// 有數字、日期的字要照介面語言組出來，換成英文、簡中跑也找得到
+	week := weekSpan(time.Date(2025, 6, 2, 0, 0, 0, 0, time.Local).UnixMilli())
+	skipWeek := locales.WeeksSkipLabel(week)
 	block := func() { // 捲到那一週的開關看得到
 		for range 40 {
-			if b, ok := r.Win.Find("這週不要用：2025/6/2 到 6/8"); ok && b.Y > 80 && b.Y < 440 {
+			if b, ok := r.Win.Find(skipWeek); ok && b.Y > 80 && b.Y < 440 {
 				break
 			}
 			r.Down(120)
 		}
 	}
 	block()
-	r.See("已略過 3 則貼上的長文", "另一半 1 人", "外語對話 1 個", "講話跟平常差很多的幾週", "2025/6/2 到 6/8")
+	r.See(locales.WeeksSkipped(3, say.Thousands(3)), locales.WeeksPartnerCount(1, "1"), locales.WeeksForeignCount(1, "1"), "講話跟平常差很多的幾週", week)
 	r.Shot("112-weeks")
-	r.Click("這週不要用：2025/6/2 到 6/8")
+	r.Click(skipWeek)
 	r.Idle()
 	if !r.App.Core.Settings().SkipWeeks["2025-06-02"] {
 		t.Fatal("沒有記下不要用的週")
 	}
 	block()
-	r.See("2025/6/2 到 6/8")
+	r.See(week)
 	r.Shot("113-week-off")
 
 	openPasted(r.App)
@@ -73,7 +78,13 @@ func TestPersonaPage(t *testing.T) {
 
 	r.App.Page.Set("settings")
 	r.Win.Advance(400 * time.Millisecond)
-	r.Down(400)
+	partner := locales.SettingsPartner()
+	for range 40 { // 捲到開關看得到；960×600 時要捲比較多
+		if b, ok := r.Win.Find(partner); ok && b.Y > 80 && b.Y < 440 {
+			break
+		}
+		r.Down(120)
+	}
 	r.Shot("115-setting")
 	r.Click("把對另一半的口氣寫進檔案")
 	r.Idle()
@@ -98,7 +109,7 @@ func TestPersonaPage(t *testing.T) {
 	r.App.Tab.Set(0)
 	r.Win.Advance(400 * time.Millisecond)
 	for range 40 {
-		if b, ok := r.Win.Find("已略過 2 則貼上的長文"); ok && b.Y < 440 {
+		if b, ok := r.Win.Find(locales.WeeksSkipped(2, say.Thousands(2))); ok && b.Y < 440 {
 			break
 		}
 		r.Down(120)
