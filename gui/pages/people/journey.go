@@ -1,13 +1,13 @@
 package people
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
 	"dixi/gui/app"
 	"dixi/gui/charts"
 	"dixi/gui/look"
+	"dixi/gui/parts"
 	"dixi/gui/say"
 	"dixi/internal/tone"
 	"dixi/locales"
@@ -229,7 +229,7 @@ func firstSaid(j *tone.Journey, jump func(int64, string)) {
 
 // ---------- 群組排行 ----------
 
-const manyRows = 50 // 展開最多列幾個
+// 展開最多列幾個
 
 // roomRankings 是誰最常熬夜、誰潛水最久、誰特別常接誰的話、誰開話題。話最多的在 talkers。
 func roomRankings(a *app.App, got *ui.Signal[*app.Past]) {
@@ -247,89 +247,7 @@ func rankings(a *app.App, r *tone.Ranks, where string) {
 		return
 	}
 	topicsSection(a, r, where)
-	ui.Column().Children(func() { nightOwls(r) })
-	ui.Column().Children(func() { lurkers(r, where) })
-	ui.Column().Children(func() { answers(r) })
-}
-
-func nightOwls(r *tone.Ranks) {
-	nights := func(v float64) string {
-		n := 2
-		if v == 1 {
-			n = 1
-		}
-		return locales.JourneyNights(n, say.Num(v))
-	}
-	c := charts.TopList{Sub: locales.JourneyNightSub(fmt.Sprint(tone.NightEnd)), What: locales.JourneyNightWhat(), Top: 5, Show: nights}
-	for _, n := range r.Night {
-		if n.N > 0 {
-			c.Rows = append(c.Rows, charts.TopRow{ID: n.Name, Name: say.MemberName(n.Name, n.Me), V: n.Share(), Mine: n.Me, Note: locales.JourneyNightNote(say.DaysOf(n.Days), locales.JourneyNights(n.N, say.Commas(float64(n.N))))})
-		}
-	}
-	switch {
-	case len(r.Night) == 0:
-		charts.Section(locales.JourneyNightUnknown(), locales.JourneyNightUnknownWhat())
-		return
-	case len(c.Rows) == 0:
-		charts.Section(locales.JourneyNightNobody(), c.Sub)
-		return
-	}
-	c.Title = locales.JourneyNightTitle(say.YouOr(c.Rows[0].Mine), say.Brief(c.Rows[0].Name), nights(c.Rows[0].V))
-	c.Draw()
-}
-
-func lurkers(r *tone.Ranks, where string) {
-	left := locales.JourneyLeftMaybe()
-	if r.Left > 0 {
-		left = locales.JourneyLeft(fmt.Sprint(r.Left))
-	}
-	if len(r.Quiet) == 0 {
-		charts.Section(locales.JourneyNoLurkers(), locales.JourneyNoLurkersWhat(fmt.Sprint(tone.LurkDays)))
-		return
-	}
-	days := func(v float64) string { return say.DaysOf(int(v)) }
-	c := charts.TopList{Sub: locales.UiThen(locales.JourneyLurkSub(say.WhereCode(where), say.ShortDay(r.End)), left),
-		What: locales.JourneyLurkWhat(fmt.Sprint(tone.LurkDays)), Show: days, Top: 5}
-	for _, q := range r.Quiet[:min(len(r.Quiet), manyRows)] {
-		c.Rows = append(c.Rows, charts.TopRow{ID: q.Name, Name: say.MemberName(q.Name, q.Me), V: float64(q.N), Mine: q.Me, Note: locales.JourneyLurkNote(say.ShortDay(q.Last))})
-	}
-	if len(r.Quiet) > manyRows {
-		c.More = locales.JourneyLurkMore(fmt.Sprint(manyRows))
-	}
-	c.Title = locales.JourneyLurkTitle(say.YouOr(c.Rows[0].Mine), say.Brief(c.Rows[0].Name), days(c.Rows[0].V))
-	c.Draw()
-}
-
-func answers(r *tone.Ranks) {
-	sub := locales.JourneyReplySub()
-	if r.Linked > 0 {
-		sub = locales.JourneyReplyLinked()
-	}
-	c := charts.ReplyList{Sub: sub, Top: 5}
-	for _, x := range r.Pairs[:min(len(r.Pairs), manyRows)] {
-		c.Rows = append(c.Rows, charts.ReplyRow{Who: charts.TopRow{ID: x.Name, Name: x.Name, Mine: x.Me}, To: charts.TopRow{ID: x.To.Name, Name: x.To.Name, Mine: x.To.Me}, N: x.To.N, All: x.N, Usual: x.Usual})
-	}
-	if len(c.Rows) == 0 {
-		if r.Even > 0 {
-			charts.Section(locales.JourneyReplyEvenNone(), locales.UiThen(sub, locales.JourneyReplyEvenWhat()))
-		} else {
-			charts.Section(locales.JourneyReplyUnknown(), locales.JourneyReplyUnknownWhat())
-		}
-		return
-	}
-	best := c.Rows[0]
-	for _, x := range c.Rows {
-		if x.Who.Mine {
-			best = x
-			break
-		}
-		if float64(x.N)/x.Usual > float64(best.N)/best.Usual {
-			best = x
-		}
-	}
-	c.Title = locales.JourneyReplyTitle(say.Brief(say.MemberName(best.Who.Name, best.Who.Mine)), say.Brief(say.MemberName(best.To.Name, best.To.Mine)), say.YouOr(best.Who.Mine), say.YouOr(best.To.Mine))
-	c.Draw()
-	if r.Even > 0 {
-		ui.Text(locales.JourneyReplyRest(r.Even)).Style(look.Muted, s.FontSize(13), s.Margin(8, 0, 0, 0))
-	}
+	ui.Column().Children(func() { parts.NightOwls(r, parts.Opts{}) })
+	ui.Column().Children(func() { parts.Lurkers(r, where, parts.Opts{}) })
+	ui.Column().Children(func() { parts.Answers(r, parts.Opts{}) })
 }

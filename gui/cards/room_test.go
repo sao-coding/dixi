@@ -19,13 +19,17 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func roomPicture(r *guitest.Rig, name string, p *tone.Person, rc tone.RoomCard, mask, members, years, dark bool) {
+func roomPicture(r *guitest.Rig, name string, p *tone.Person, rc tone.RoomCard, mask, members, years, all, dark bool) {
 	d := os.Getenv("TONE_SHOTS")
 	if d == "" {
 		return
 	}
 	f, _ := os.Create(filepath.Join(d, name+".png"))
-	png.Encode(f, roomImage(r.App, p, rc, mask, members, years, dark))
+	k := &app.RoomShot{Person: p, Card: rc}
+	if cur := r.App.RoomShot.Peek(); cur != nil {
+		k.Ranks, k.Usual = cur.Ranks, cur.Usual
+	}
+	png.Encode(f, roomImage(r.App, k, mask, members, years, all, dark))
 	f.Close()
 }
 
@@ -73,9 +77,9 @@ func TestGroupCardDialog(t *testing.T) {
 	}
 
 	k := r.App.RoomShot.Peek()
-	roomPicture(r, "142-group-long-light", k.Person, k.Card, false, true, false, false)
-	roomPicture(r, "143-group-long-dark", k.Person, k.Card, false, true, false, true)
-	roomPicture(r, "144-group-long-masked", k.Person, k.Card, true, true, false, false)
+	roomPicture(r, "142-group-long-light", k.Person, k.Card, false, true, false, false, false)
+	roomPicture(r, "143-group-long-dark", k.Person, k.Card, false, true, false, false, true)
+	roomPicture(r, "144-group-long-masked", k.Person, k.Card, true, true, false, false, false)
 
 	bmp1 := k.Bmp.Peek()
 	r.Click("加上成員各自的時段")
@@ -108,7 +112,7 @@ func TestGroupCardDialog(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PNG 解碼失敗：%v", err)
 	}
-	if cfg.Width != YearW*2 || cfg.Height < 1200 || cfg.Height > MaxLongCardHeight {
+	if cfg.Width != YearW*2 || cfg.Height < 1200 || cfg.Height > maxTall*2 {
 		t.Errorf("存出來的圖尺寸不合理：%dx%d", cfg.Width, cfg.Height)
 	}
 
@@ -159,10 +163,12 @@ func TestServerCardDialog(t *testing.T) {
 	}
 
 	k := r.App.RoomShot.Peek()
-	roomPicture(r, "147-server-long-light", k.Person, k.Card, false, true, false, false)
-	roomPicture(r, "148-server-long-dark", k.Person, k.Card, false, true, false, true)
-	roomPicture(r, "149-server-long-years-light", k.Person, k.Card, false, true, true, false)
-	roomPicture(r, "149b-server-long-masked-years-dark", k.Person, k.Card, true, true, true, true)
+	roomPicture(r, "147-server-long-light", k.Person, k.Card, false, true, false, false, false)
+	roomPicture(r, "148-server-long-dark", k.Person, k.Card, false, true, false, false, true)
+	roomPicture(r, "149-server-long-years-light", k.Person, k.Card, false, true, true, false, false)
+	roomPicture(r, "149b-server-long-masked-years-dark", k.Person, k.Card, true, true, true, false, true)
+	roomPicture(r, "149c-server-long-all-light", k.Person, k.Card, false, true, false, true, false)
+	roomPicture(r, "149d-server-long-all-masked", k.Person, k.Card, true, true, false, true, false)
 
 	bmp1 := k.Bmp.Peek()
 	r.Click("加上每年的熱度圖")
@@ -195,7 +201,7 @@ func TestServerCardDialog(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PNG 解碼失敗：%v", err)
 	}
-	if cfg.Width != YearW*2 || cfg.Height < 1200 || cfg.Height > MaxLongCardHeight {
+	if cfg.Width != YearW*2 || cfg.Height < 1200 || cfg.Height > maxTall*2 {
 		t.Errorf("存出來的圖尺寸不合理：%dx%d", cfg.Width, cfg.Height)
 	}
 
@@ -359,7 +365,7 @@ func TestRoomCardContentAndPrivacy(t *testing.T) {
 		}
 		tallCard.YearHours = append(tallCard.YearHours, tone.YearHours{Year: y, N: 105, Hours: hrs, Week: wk})
 	}
-	tallImg := roomImage(r.App, srv, tallCard, false, true, true, false)
+	tallImg := roomImage(r.App, &app.RoomShot{Person: srv, Card: tallCard}, false, true, true, false, false)
 	if tallImg.Rect.Dy() > MaxLongCardHeight {
 		t.Errorf("15 年伺服器長圖高度超過 %dpx：%d", MaxLongCardHeight, tallImg.Rect.Dy())
 	}
@@ -394,9 +400,9 @@ func TestRoomAndServerPageHours(t *testing.T) {
 	r.Click("存成分享長圖")
 	r.Wait("多年群組長圖預覽", func() bool { return r.App.RoomShot.Peek() != nil && r.App.RoomShot.Peek().Bmp.Peek() != nil })
 	k := r.App.RoomShot.Peek()
-	roomPicture(r, "151-group-multiyear-light", k.Person, k.Card, false, true, false, false)
-	roomPicture(r, "152-group-multiyear-dark", k.Person, k.Card, false, true, false, true)
-	roomPicture(r, "152b-group-multiyear-years-dark", k.Person, k.Card, false, true, true, true)
+	roomPicture(r, "151-group-multiyear-light", k.Person, k.Card, false, true, false, false, false)
+	roomPicture(r, "152-group-multiyear-dark", k.Person, k.Card, false, true, false, false, true)
+	roomPicture(r, "152b-group-multiyear-years-dark", k.Person, k.Card, false, true, true, false, true)
 	r.Click("取消")
 
 	r.ScrollTo(grpWant)

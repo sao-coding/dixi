@@ -75,6 +75,7 @@
   "cardAddYears": "Add yearly heatmap",
   "cardAllAvg": "Everyone’s average",
   "cardAllMsgs": "{n} total",
+  "cardAllRows": "List everyone (top five by default)",
   "cardAllSay": "Everyone says a lot",
   "cardAnswered": "Got a reply",
   "cardAvgChars": "Avg. length",

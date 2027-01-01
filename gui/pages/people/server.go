@@ -12,6 +12,7 @@ import (
 	"dixi/gui/cards"
 	"dixi/gui/charts"
 	"dixi/gui/look"
+	"dixi/gui/parts"
 	"dixi/gui/say"
 	"dixi/internal/tone"
 
@@ -190,7 +191,7 @@ func channelBars(a *app.App, cs []tone.Channel, pick func(tone.Channel), open *u
 				})
 			})
 			ui.Column().Style(look.Rest).Children(func() {
-				charts.Lane(true, barMsgs(float64(c.Mine)), func() { charts.Strip(k, float64(c.Mine), top, look.Me) })
+				charts.Lane(true, parts.BarMsgs(float64(c.Mine)), func() { charts.Strip(k, float64(c.Mine), top, look.Me) })
 			})
 			look.Icon("chevron-right", 16).Style(look.Muted, end)
 		})
@@ -544,7 +545,7 @@ func serverBody(a *app.App, x *app.ServerSpot) {
 	}
 	spotMonths(a, x)
 	rankings(a, x.Ranks, "server")
-	roomDiffs(p, usual, solo1)
+	parts.RoomDiffs(p, usual, parts.Solo, 0)
 	mateHours(a, p)
 	mateWords(a, []wordSet{{locales.CardRoomOnly("server"), p.Mate.Ours, true}, {locales.CardYouHere(), p.Mate.Mine, true}, {locales.CardRestHere(), p.Mate.Theirs, false}})
 }
@@ -570,10 +571,10 @@ func channelBody(a *app.App, x *app.ServerSpot) {
 		ui.Column().Children(func() { talkers(p) })
 	}
 	if p.Mine > 0 {
-		if x.Rest.N < minCompare && p.Mine >= minCompare {
+		if x.Rest.N < parts.MinCompare && p.Mine >= parts.MinCompare {
 			tooFew(locales.ServerDiffTitle(), locales.ServerRestFew(x.Rest.N))
 		} else if p.Mine+p.Theirs >= fewHere {
-			roomDiffs(p, tone.Usual{N: max(x.Rest.N, minCompare), Len: x.Rest.Len, Burst: x.Rest.Burst, Emoji: x.Rest.Emoji}, elsewhere)
+			parts.RoomDiffs(p, tone.Usual{N: max(x.Rest.N, parts.MinCompare), Len: x.Rest.Len, Burst: x.Rest.Burst, Emoji: x.Rest.Emoji}, parts.Elsewhere, 0)
 		}
 	}
 	if p.OnlyMe() {

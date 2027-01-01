@@ -347,24 +347,37 @@ func wordsCard(title string, groups []cardWordGroup) {
 
 // RenderLongCard 把直式分享長圖畫成高解析 PNG 用的 RGBA 影像，並裁掉底部空白背景。
 func RenderLongCard(dark bool, gap float32, draw func()) *image.RGBA {
-	const pad, scale, tall = 36, 2, 3200
+	const pad, scale = 36, 2
 	theme, night := look.Themes()
 	if dark {
 		theme = night
 	}
-	img := ui.Render(func() {
-		ui.Themed(theme).Style(s.Width(YearW), s.Height(tall), s.Padding(pad+8, pad, 0, pad), s.Gap(gap), s.Background(s.Palette.Background)).Children(draw)
-	}, YearW, tall, scale)
-	b := img.Bounds()
-	bg := img.RGBAAt(2, b.Max.Y-2)
-	low := b.Max.Y
-	for low > 1 && !slices.ContainsFunc(rowOf(img, low-1), func(c color.RGBA) bool { return c != bg }) {
-		low--
+	// 先畫 3200 高；底下還有東西就是畫不下，加高再畫，不截掉內容
+	var img *image.RGBA
+	var b image.Rectangle
+	var bg color.RGBA
+	low := 0
+	for tall := 3200; ; tall *= 2 {
+		img = ui.Render(func() {
+			ui.Themed(theme).Style(s.Width(YearW), s.Height(float32(tall)), s.Padding(pad+8, pad, 0, pad), s.Gap(gap), s.Background(s.Palette.Background)).Children(draw)
+		}, YearW, tall, scale)
+		b = img.Bounds()
+		bg = img.RGBAAt(2, b.Max.Y-2)
+		low = b.Max.Y
+		for low > 1 && !slices.ContainsFunc(rowOf(img, low-1), func(c color.RGBA) bool { return c != bg }) {
+			low--
+		}
+		if b.Max.Y-low >= pad*scale || tall >= maxTall {
+			break
+		}
 	}
 	return img.SubImage(image.Rect(0, 0, b.Max.X, min(low+pad*scale, b.Max.Y))).(*image.RGBA)
 }
 
 const MaxLongCardHeight = 6200
+
+// maxTall 是畫布最高畫到多高（邏輯像素），存出來是兩倍。再長就是真的太長了。
+const maxTall = 25600
 
 // RenderFitLongCard 把分享長圖壓在 6200px 高度上限內，超過就縮小間距與時段變化區再重畫。
 func RenderFitLongCard(dark bool, draw func(compact int)) *image.RGBA {

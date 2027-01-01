@@ -13,6 +13,8 @@ It is a native desktop app for Windows and Linux. Your chat history is read, sto
 
 The interface is available in English, Simplified Chinese and Traditional Chinese (it follows your system language, or pick one in Settings). The analysis is built mainly around Chinese-language chats.
 
+**[⬇ Download the latest version](https://github.com/sao-coding/dixi/releases/latest)**: pick `windows-amd64-portable.zip` for Windows or `linux-amd64-portable.tar.gz` for Linux. Nothing to install; see [Download and use](#download-and-use).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/habits-en-dark.png">
   <img src="docs/images/habits-en-light.png" alt="The Words tab of Your voice, comparing how often you and others use each habit">
@@ -103,11 +105,15 @@ On your phone, open a chat, go to its menu → *Settings* → *Export chat histo
 
 ## Download and use
 
-Dixi is portable. There is nothing to install.
+Dixi is portable. There is nothing to install and no account to create.
 
-1. Download the package for your system from the Releases page.
-2. Unpack it into a folder you can write to, such as the desktop or a USB drive. Do not put it under `Program Files`.
-3. Run `Dixi.exe` (Windows) or `dixi` (Linux).
+1. Open the [latest release page](https://github.com/sao-coding/dixi/releases/latest), scroll down to **Assets** and click the file name:
+   - Windows: `dixi-<version>-windows-amd64-portable.zip`
+   - Linux: `dixi-<version>-linux-amd64-portable.tar.gz`
+   - The `SHA256SUMS` files are for checking the download is intact. Most people can skip them.
+2. Right-click the downloaded file and choose **Extract All**. Put it somewhere you can write to, such as the desktop or a USB drive. Do not put it under `Program Files`.
+3. Run `Dixi.exe` (Windows) or `dixi` (Linux) in that folder.
+4. If Windows shows a blue "Windows protected your PC" screen, click **More info**, then **Run anyway**. This appears because the app does not yet have a paid code-signing certificate; it is not a virus warning.
 
 Everything Dixi keeps (database, settings, voice files, logs) lives in a `Dixi-data` folder next to the program. To move to another computer, take the whole folder. To remove Dixi, delete it. Sign-ins for the AI tools belong to those tools and do not travel with the folder.
 

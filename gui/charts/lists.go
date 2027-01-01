@@ -166,7 +166,7 @@ type ReplyList struct {
 	Title, Sub string
 	Rows       []ReplyRow
 	Top        int // 先列幾個人，不給是 6
-	print      float32
+	Print      float32
 }
 
 func (c ReplyList) Draw() {
@@ -201,8 +201,8 @@ func (c ReplyList) Draw() {
 	}
 	wide := 112 + float32(math.Ceil(float64(textWide(locales.ChartReplyVerb(how, "they"), s.FontSize(13))+textWide(tail, s.FontSize(13)))))
 	who = min(who+2, 112)
-	if c.print > 0 { // 圖片比較窄，名字短一點，條子才放得下
-		who = min(who, (c.print-148-wide)/2)
+	if c.Print > 0 { // 圖片比較窄，名字短一點，條子才放得下
+		who = min(who, (c.Print-148-wide)/2)
 	}
 	person := func(r TopRow, size float32) {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.MinWidth(0)).Children(func() {
@@ -265,13 +265,13 @@ func (c ReplyList) Draw() {
 	if len(rows) == head+1 {
 		head++
 	}
-	k, open := GrowIn(c.print), ui.NewSignal(false)
+	k, open := GrowIn(c.Print), ui.NewSignal(false)
 	look.WhenSeen(ui.Column().Children(func() {
 		for i, r := range rows[:head] {
 			row(k, i, head, r)
 		}
 	}), k)
-	if head == len(rows) || c.print > 0 {
+	if head == len(rows) || c.Print > 0 {
 		return
 	}
 	ui.Show(open, func() {

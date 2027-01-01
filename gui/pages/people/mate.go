@@ -4,16 +4,15 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
 	"dixi/gui/app"
 	"dixi/gui/cards"
 	"dixi/gui/charts"
 	"dixi/gui/look"
+	"dixi/gui/parts"
 	"dixi/gui/say"
 	"dixi/internal/chat"
-	"dixi/internal/lang"
 	"dixi/internal/store"
 	"dixi/internal/tone"
 	"dixi/locales"
@@ -244,42 +243,6 @@ func rhythm(p *tone.Person) {
 	})
 }
 
-// habit 把統計項目說成一個動作：你比對方常「在句尾加『啦』」。
-func habit(r tone.Rate) string {
-	how, word := "other", ""
-	switch name := strings.TrimSpace(r.Name); {
-	case r.ID == lang.Particles:
-		how = "particles"
-	case strings.HasPrefix(r.ID, lang.EndPrefix):
-		how, word = "end", strings.TrimPrefix(name, "句尾")
-		if say.Lang() != "zh-Hant" {
-			word = strings.NewReplacer("「", "“", "」", "”").Replace(word)
-		}
-	case r.ID == lang.Spaces:
-		how = "spaces"
-	case r.ID == lang.MixLatin:
-		how = "english"
-	case r.ID == lang.Haha:
-		how = "haha"
-	case r.ID == lang.Xiaosi || r.ID == lang.LaughXD || r.ID == lang.LaughWWW || r.ID == lang.LaughHHH:
-		how, word = "type", name
-	case r.ID == lang.Emoji:
-		how = "emoji"
-	default:
-		word = say.NameIn(name)
-	}
-	return locales.MateHabit(how, word)
-}
-
-// habitTitle 是放在開頭的說法，英文第一個字母大寫。
-func habitTitle(r tone.Rate) string {
-	h := habit(r)
-	if say.English() && h != "" {
-		return strings.ToUpper(h[:1]) + h[1:]
-	}
-	return h
-}
-
 // habitRows 是一項一列的對照，全部用同一把尺。
 func habitRows(rs []tone.Rate) {
 	top := 0.0
@@ -291,9 +254,9 @@ func habitRows(rs []tone.Rate) {
 	look.WhenSeen(ui.Column().Children(func() {
 		for _, d := range rs {
 			ui.Row().Style(s.Gap(24), s.Align(s.Center), s.Padding(9, 0), s.BorderWidth(1, 0, 0, 0), look.Line).Children(func() {
-				ui.Text(habitTitle(d)).TooltipTruncated().Style(s.Width(charts.MateLeft), s.NoShrink(true), look.One, s.FontWeight(s.Medium))
+				ui.Text(parts.HabitTitle(d)).TooltipTruncated().Style(s.Width(charts.MateLeft), s.NoShrink(true), look.One, s.FontWeight(s.Medium))
 				ui.Column().Style(look.Rest).Children(func() {
-					charts.Versus(k, d.Me, d.Others, top, barMsgs)
+					charts.Versus(k, d.Me, d.Others, top, parts.BarMsgs)
 				})
 			})
 		}
@@ -326,7 +289,7 @@ func sameLine(m tone.Mate) string {
 		much = "around"
 	}
 	f := func(v float64) string { return fmt.Sprintf("%.0f", v) }
-	return locales.MateSame(love, habit(r), much, f(avg), f(lo), f(hi))
+	return locales.MateSame(love, parts.Habit(r), much, f(avg), f(lo), f(hi))
 }
 
 // lastChat 是很久沒聊的才說上次聊是哪一年。
@@ -368,7 +331,7 @@ func typing(a *app.App, ps []tone.Person, p *tone.Person) {
 			if ds[0].Me > ds[0].Others {
 				often = "more"
 			}
-			charts.MateHead(locales.MateUnlike(often, habit(ds[0])), locales.MatePer100(), locales.NameThem())
+			charts.MateHead(locales.MateUnlike(often, parts.Habit(ds[0])), locales.MatePer100(), locales.NameThem())
 			habitRows(ds)
 		})
 	}
@@ -429,7 +392,7 @@ func rankLine(p *tone.Person, n, at int) string {
 	names := func(rs []tone.Rate) string {
 		var out []string
 		for _, r := range rs[:min(2, len(rs))] {
-			out = append(out, habit(r))
+			out = append(out, parts.Habit(r))
 		}
 		return list(out)
 	}

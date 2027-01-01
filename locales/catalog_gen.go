@@ -936,6 +936,18 @@ func (msgs Messages) CardAllMsgs(n string) string {
 	return Catalog.Format(msgs.locale, "cardAllMsgs", map[string]any{"n": n})
 }
 
+// CardAllRows says "名單全部列出（預設只列前五名）"
+// in the language the app shows.
+func CardAllRows() string {
+	return Catalog.Say("cardAllRows", nil)
+}
+
+// CardAllRows says "名單全部列出（預設只列前五名）"
+// in the language of msgs.
+func (msgs Messages) CardAllRows() string {
+	return Catalog.Format(msgs.locale, "cardAllRows", nil)
+}
+
 // CardAllSay says "大家都常說的"
 // in the language the app shows.
 func CardAllSay() string {
