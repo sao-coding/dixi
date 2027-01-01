@@ -19776,6 +19776,18 @@ func (msgs Messages) SettingsDaily() string {
 	return Catalog.Format(msgs.locale, "settingsDaily", nil)
 }
 
+// SettingsDailyWeb says "每天會去 GitHub 看一次有沒有新版，只看版本號，不送你的資料。有新版會給你下載頁。"
+// in the language the app shows.
+func SettingsDailyWeb() string {
+	return Catalog.Say("settingsDailyWeb", nil)
+}
+
+// SettingsDailyWeb says "每天會去 GitHub 看一次有沒有新版，只看版本號，不送你的資料。有新版會給你下載頁。"
+// in the language of msgs.
+func (msgs Messages) SettingsDailyWeb() string {
+	return Catalog.Format(msgs.locale, "settingsDailyWeb", nil)
+}
+
 // SettingsData says "成品和資料"
 // in the language the app shows.
 func SettingsData() string {
@@ -19798,6 +19810,18 @@ func SettingsDevBuild() string {
 // in the language of msgs.
 func (msgs Messages) SettingsDevBuild() string {
 	return Catalog.Format(msgs.locale, "settingsDevBuild", nil)
+}
+
+// SettingsDownloadText says "到網頁下載新版的壓縮檔，解壓縮後把舊資料夾裡的 Dixi-data …"
+// in the language the app shows.
+func SettingsDownloadText(notes string) string {
+	return Catalog.Say("settingsDownloadText", map[string]any{"notes": notes})
+}
+
+// SettingsDownloadText says "到網頁下載新版的壓縮檔，解壓縮後把舊資料夾裡的 Dixi-data …"
+// in the language of msgs.
+func (msgs Messages) SettingsDownloadText(notes string) string {
+	return Catalog.Format(msgs.locale, "settingsDownloadText", map[string]any{"notes": notes})
 }
 
 // SettingsDownloading says "正在下載新版"
@@ -19906,6 +19930,18 @@ func SettingsNoUpdates() string {
 // in the language of msgs.
 func (msgs Messages) SettingsNoUpdates() string {
 	return Catalog.Format(msgs.locale, "settingsNoUpdates", nil)
+}
+
+// SettingsOpenDownload says "到網頁下載"
+// in the language the app shows.
+func SettingsOpenDownload() string {
+	return Catalog.Say("settingsOpenDownload", nil)
+}
+
+// SettingsOpenDownload says "到網頁下載"
+// in the language of msgs.
+func (msgs Messages) SettingsOpenDownload() string {
+	return Catalog.Format(msgs.locale, "settingsOpenDownload", nil)
 }
 
 // SettingsOpenFolder says "打開資料夾"
