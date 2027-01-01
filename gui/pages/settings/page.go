@@ -4,6 +4,7 @@ package settings
 import (
 	"context"
 	"log"
+	"regexp"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"dixi/gui/look"
 	"dixi/gui/say"
 	"dixi/internal/core"
+	"dixi/internal/release"
 	"dixi/internal/voice"
 	"dixi/locales"
 
@@ -162,24 +164,41 @@ func updateOption(a *app.App) {
 	if v == "" {
 		v = locales.SettingsDevBuild()
 	}
-	if !mygo.Updater.Enabled() {
+	web := !mygo.Updater.Enabled()
+	if web && mygo.App.Version() == "" {
 		look.Option("Dixi "+v, locales.SettingsNoUpdates(), func() {})
 		return
 	}
+	sub := locales.SettingsDaily()
+	if web {
+		sub = locales.SettingsDailyWeb()
+	}
 	doing := ui.NewSignal("")
-	look.Option("Dixi "+v, locales.SettingsDaily(), func() {
+	look.Option("Dixi "+v, sub, func() {
 		ui.Text(doing).Style(look.Muted, s.FontSize(13))
 		look.Act(look.Plain, locales.SettingsCheckNow(), "").Disabled(func() bool { return doing.Get() != "" }).OnClick(func() {
 			doing.Set(locales.SettingsChecking())
-			checkUpdate(a, func(msg string) { doing.Set(""); a.Say(msg) })
+			done := func(msg string) { doing.Set(""); a.Say(msg) }
+			if web {
+				checkWeb(a, done)
+			} else {
+				checkUpdate(a, done)
+			}
 		})
 	})
 }
 
 // AutoUpdate 每天最多檢查一次。離線或查不到就算了，不吵人。
 func AutoUpdate(a *app.App) {
-	if mygo.Updater.Enabled() && time.Since(time.UnixMilli(a.Settings.Peek().Asked)) > 24*time.Hour {
-		checkUpdate(a, func(msg string) { log.Print(msg) })
+	if time.Since(time.UnixMilli(a.Settings.Peek().Asked)) <= 24*time.Hour {
+		return
+	}
+	quiet := func(msg string) { log.Print(msg) }
+	switch {
+	case mygo.Updater.Enabled():
+		checkUpdate(a, quiet)
+	case mygo.App.Version() != "": // 開發版不查
+		checkWeb(a, quiet)
 	}
 }
 
@@ -217,6 +236,36 @@ func checkUpdate(a *app.App, none func(msg string)) {
 	}()
 }
 
+// checkWeb 去 GitHub 看有沒有新版。有的話問要不要打開下載頁，自己下載換上。
+func checkWeb(a *app.App, none func(msg string)) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		up, err := release.Check(ctx, mygo.App.Version())
+		a.Post(func() {
+			if err != nil {
+				none(locales.SettingsCheckFailed())
+				log.Print(err)
+				return
+			}
+			a.Setting(func(x *core.Settings) { x.Asked = time.Now().UnixMilli() })
+			if up == nil {
+				none(locales.SettingsUpToDate())
+				return
+			}
+			a.Sure.Set(&app.Confirm{Title: locales.SettingsNewVersion(up.Version), Yes: locales.SettingsOpenDownload(), Text: strings.TrimSpace(locales.SettingsDownloadText(plainNotes(up.Notes))), Do: func() {
+				a.C.OpenURL(up.URL)
+			}})
+		})
+	}()
+}
+
+// noteRef 是 release-please 接在每一項後面的「(#1)」「(9484e2c)」連結；noteLink 是其他 [字](網址)。
+var (
+	noteRef  = regexp.MustCompile(`\s*\(\[[^\]]*\]\([^)]*\)\)`)
+	noteLink = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+)
+
 // plainNotes 把改版紀錄的 Markdown 變成純文字，太長的只留前面。
 func plainNotes(md string) string {
 	var out []string
@@ -228,10 +277,13 @@ func plainNotes(md string) string {
 			out = append(out, locales.SettingsMoreNotes())
 			break
 		}
+		l = noteLink.ReplaceAllString(noteRef.ReplaceAllString(l, ""), "$1")
 		if v, ok := strings.CutPrefix(l, "- "); ok {
 			l = "・" + v
+		} else if v, ok := strings.CutPrefix(l, "* "); ok {
+			l = "・" + v
 		}
-		out = append(out, strings.TrimLeft(l, "# "))
+		out = append(out, strings.TrimSpace(strings.TrimLeft(l, "# ")))
 	}
 	return strings.Join(out, "\n")
 }

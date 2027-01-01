@@ -150,7 +150,7 @@ Install one and sign in to it, then choose it on Dixi's **Settings** page. Stati
 
 **What the filtering cannot do.** These are pattern rules, so nicknames and other identifying details can slip through. Text you type or attach yourself is only subject to the words you chose to mask. Check the preview if it matters.
 
-**Other network use.** When you paste a link for ghostwriting, Dixi fetches that public page itself.
+**Other network use.** When you paste a link for ghostwriting, Dixi fetches that public page itself. Once a day it asks GitHub whether a newer version exists. Only the version number and release notes are read, and none of your data is sent. If there is one, Dixi asks whether to open the download page.
 
 **Exports.** Exporting your chat history (`dixi-chat` or ChatLab) writes the full, unmasked and unencrypted messages. Share images for a person, group or server show real names unless you tick **Hide names**; year and month recap images hide other people's and group names unless you tick **Show people’s and group names**.
 
