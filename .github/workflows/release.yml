@@ -4,9 +4,21 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build, such as v0.2.0
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
 
 permissions:
   contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   draft-release:
@@ -16,9 +28,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --draft --verify-tag --title "$TAG" --generate-notes
           fi
 
   build:
@@ -33,6 +45,8 @@ jobs:
           - { name: Linux (amd64), goos: linux, goarch: amd64 }
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -40,9 +54,9 @@ jobs:
       - name: Check tag matches mygo.json
         run: |
           want="$(jq -r .version mygo.json)"
-          got="${GITHUB_REF_NAME#v}"
+          got="${TAG#v}"
           if [ "$want" != "$got" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match mygo.json version $want"; exit 1
+            echo "Tag $TAG does not match mygo.json version $want"; exit 1
           fi
 
       - name: Build portable package
@@ -51,7 +65,7 @@ jobs:
           GOARCH_TARGET: ${{ matrix.goarch }}
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${TAG#v}"
           TARGET="${GOOS_TARGET}-${GOARCH_TARGET}"
           # Portable: no installer. Dixi keeps its data in Dixi-data next to the program.
           go tool mygo build -platform "${GOOS_TARGET}/${GOARCH_TARGET}" -skip-installer -o build
@@ -73,7 +87,7 @@ jobs:
       - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
 
   publish-release:
     needs: build
@@ -82,4 +96,4 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
